@@ -7607,6 +7607,27 @@ local function _Dy(_Dz, _DA, _DB)
         _DM:FireServer(_DE)
         return true
     end
+    -- trái có bộ chiêu kiểu mới (MovesetV2, vd Gas): sau lệnh M1 game gửi "bắt đầu giữ" -> vị trí ngắm -> "thả"
+    local _isV2 = _DH == "Gas-Gas" or _DI:GetAttribute("MovesetV2") == true
+    if _DM and _isV2 and _DO then
+        -- đánh nhanh quá game bỏ qua đòn: giữ nhịp như người bấm (~0,35 giây/đòn)
+        if os.clock() - (getgenv().KairoGasM1At or 0) < 0.35 then
+            return true
+        end
+        getgenv().KairoGasM1At = os.clock()
+        -- số nhịp đòn: Gas đã đo được là 2; trái khác chưa đo thì dùng 2 nhịp đầu (luôn hợp lệ)
+        local _maxCombo = ({ ["Gas-Gas"] = 2 })[_DH] or 2
+        v_u_51 += 1
+        if v_u_51 > _maxCombo then
+            v_u_51 = 1
+        end
+        _DM:FireServer(_DF, v_u_51)
+        _DO:FireServer(true)
+        _DO:FireServer(_DE)
+        _DO:FireServer(_DE)
+        _DO:FireServer(false)
+        return true
+    end
     if _DM then
         v_u_51 += 1
         if v_u_51 > 5 then
