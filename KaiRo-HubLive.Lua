@@ -10,9 +10,9 @@ local SCRIPT_URL   = "https://raw.githubusercontent.com/kairoblox230/blox-Fruit/
 local CHAT_URL     = "https://id.tomroblox.com/raw/kairoblox/chat-live-blox-fruits"   -- script Chat Live
 local AUTO_RERUN   = true    -- true = đổi server thì script tự chạy lại ở server mới; cần điền SELF_URL hoặc đặt file SELF_FILE
 local SELF_URL     = ""      -- !!! ĐIỀN link raw của CHÍNH file này. Để trống thì dùng SELF_FILE
-local SELF_FILE    = "MaxttriHub_Chat.lua"   -- dự phòng khi SELF_URL để trống: đặt file này trong thư mục workspace của executor
+local SELF_FILE    = "KaiRoHub_Chat.lua"   -- dự phòng khi SELF_URL để trống: đặt file này trong thư mục workspace của executor
 local LOAD_CHAT    = true    -- true = tự nạp Chat Live sau script gốc; false = không nạp
-local CHAT_MENU    = "Maxttri Hub"   -- tên menu hiện trong chat (tối đa 16 ký tự)
+local CHAT_MENU    = "KaiRo Hub"   -- tên menu hiện trong chat (tối đa 16 ký tự)
 local CHAT_LANG    = "VI"    -- ngôn ngữ Chat Live: "VI" hoặc "EN"
 local CHAT_DELAY   = 1       -- số giây chờ sau khi script gốc chạy xong rồi mới nạp chat
 local CHAT_TIMEOUT = 20      -- script gốc chưa xong sau ngần này giây thì vẫn nạp chat
