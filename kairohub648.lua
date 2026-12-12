@@ -28,100 +28,16 @@ do
         seen[key] = now
         return true
     end
-    -- [Kairo] bộ thu thập lỗi: ghi lại mọi lỗi script in ra để công cụ kiểm tra tổng hợp
-    KairoErrorLog = { list = {}, map = {}, total = 0, startedAt = os.clock() }
-    local ERR_PATTERNS = {
-        "%]:%d+:",
-        "%.lua:%d+:",
-        "attempt to",
-        "invalid argument",
-        "is not a valid member",
-        "nil value",
-        "callback error",
-        "ERROR",
-        "Error:",
-    }
-    function KairoRecordError(msg, source)
-        msg = tostring(msg)
-        local key = msg:gsub("%d+%.%d+", "#"):sub(1, 220)
-        local e = KairoErrorLog.map[key]
-        if not e then
-            if #KairoErrorLog.list >= 200 then
-                return
-            end
-            e = { msg = msg:sub(1, 300), count = 0, first = os.date("%H:%M:%S"), source = source or "script" }
-            KairoErrorLog.map[key] = e
-            table.insert(KairoErrorLog.list, e)
-        end
-        e.count = e.count + 1
-        e.last = os.date("%H:%M:%S")
-        KairoErrorLog.total = KairoErrorLog.total + 1
-    end
-    local function looksLikeError(...)
-        local parts = table.pack(...)
-        for i = 1, parts.n do
-            local t = tostring(parts[i])
-            for _, p in ipairs(ERR_PATTERNS) do
-                if t:find(p) then
-                    return true
-                end
-            end
-        end
-        return false
-    end
-    local function joinArgs(...)
-        local parts = table.pack(...)
-        for i = 1, parts.n do
-            parts[i] = tostring(parts[i])
-        end
-        return table.concat(parts, " ", 1, parts.n)
-    end
     print = function(...)
-        if looksLikeError(...) then
-            KairoRecordError(joinArgs(...), "print")
-        end
         if gate(...) then
             rawPrint(...)
         end
     end
     warn = function(...)
-        if looksLikeError(...) then
-            KairoRecordError(joinArgs(...), "warn")
-        end
         if gate(...) then
             rawWarn(...)
         end
     end
-    -- lỗi đỏ trong console không phải của game (lỗi luồng của executor)
-    pcall(function()
-        game:GetService("LogService").MessageOut:Connect(function(m, t)
-            if t ~= Enum.MessageType.MessageError then
-                return
-            end
-            local low = tostring(m)
-            for _, g in ipairs({
-                "ReplicatedStorage%.",
-                "PlayerScripts",
-                "CoreGui",
-                "rbxasset",
-                "DateTimeLocale",
-                "Failed to load",
-                "Players%.[^%.]+%.PlayerGui%.",
-                "StarterPlayer",
-            }) do
-                if low:find(g) then
-                    return
-                end
-            end
-            KairoRecordError(low, "console")
-        end)
-    end)
-end
-LPH_ATTRIBUTES = LPH_ATTRIBUTES or function(...)
-    return ...
-end
-VM = VM or function(...)
-    return ...
 end
 function ElevateIdentity()
     pcall(function()
@@ -143,46 +59,7 @@ pcall(function()
     workspace.StreamingMinRadius = 1e8
     workspace.StreamingTargetRadius = 1e8
 end)
-task.spawn(function()
-    local _b = getgenv()
-    local _c = {
-        "getconnections",
-        "fireclickdetector",
-        "fireproximityprompt",
-        "firetouchinterest",
-        "newcclosure",
-        "getrawmetatable",
-        "getnamecallmethod",
-        "setclipboard",
-        "isfolder",
-        "makefolder",
-        "writefile",
-        "readfile",
-        "delfile",
-        "sethiddenproperty",
-        "getupvalues",
-        "getupvalue",
-        "setupvalue",
-        "queue_on_teleport",
-        "getnilinstances",
-        "Drawing",
-        "hookmetamethod",
-        "request",
-    }
-    local _d = {}
-    for _e, _f in ipairs(_c) do
-        if _b[_f] == nil then
-            table.insert(_d, _f)
-        end
-    end
-    if not (_b.setthreadidentity or _b.setidentity or _b.set_thread_identity) then
-        table.insert(_d, "setthreadidentity")
-    end
-    local _g, _h = pcall(function()
-        return identifyexecutor and identifyexecutor() or "unknown"
-    end)
-    print("[KairoFix] executor:", _g and _h or "unknown", "| thieu ham:", #_d > 0 and table.concat(_d, ", ") or "khong")
-end)
+
 local function _i()
     return setmetatable({}, {
         __index = function()
@@ -825,9 +702,6 @@ local _mM = (function()
     end
     local VI = {
         ["Language"] = "Ngôn ngữ",
-        ["Remote Probe"] = "Dò remote mới",
-        ["Calls the new game remotes (read-only) and copies what they return, so the developer can fix the features above."] = "Gọi thử các remote mới của game (chỉ đọc) và sao chép kết quả trả về, để chỉnh các tính năng phía trên cho đúng.",
-        ["Probe new remotes (copy result)"] = "Dò remote mới (sao chép kết quả)",
         ["Event Status"] = "Trạng thái sự kiện",
         ["Fast Travel"] = "Di chuyển nhanh",
         ["Uses the game's own submarine (Sea 3). Press Load to see places you can go."] = "Dùng tàu ngầm có sẵn của game (Sea 3). Bấm Tải điểm đến để xem những nơi đi được kèm giá.",
@@ -835,9 +709,6 @@ local _mM = (function()
         ["Load destinations"] = "Tải điểm đến",
         ["Travel now"] = "Đi ngay",
         ["Waiting Berry spawn"] = "Đang chờ Berry xuất hiện",
-        ["Game Data Scanner"] = "Quét dữ liệu game",
-        ["Reads the latest game data (remotes, quests, mobs, islands, NPCs) and compares it with what Kairo Hub uses. Run once in each Sea after a game update."] = "Đọc dữ liệu mới nhất của game (remote, nhiệm vụ, quái, đảo, NPC) và so với những gì Kairo Hub đang dùng. Sau mỗi lần game cập nhật, chạy 1 lần ở mỗi Sea.",
-        ["Scan game data (copy report)"] = "Quét dữ liệu game (sao chép báo cáo)",
         ["Quick Start"] = "Bắt đầu nhanh",
         ["Teleport"] = "Dịch chuyển",
         ["Boss"] = "Săn Boss",
@@ -848,7 +719,6 @@ local _mM = (function()
         ["Fruit Shop"] = "Cửa hàng trái",
         ["Buy & Change Race"] = "Mua & đổi tộc",
         ["Skills"] = "Skill",
-        ["Debug"] = "Gỡ lỗi",
         ["Character"] = "Nhân vật",
         ["Quick Farm"] = "Farm nhanh",
         ["Combat"] = "Chiến đấu",
@@ -860,11 +730,6 @@ local _mM = (function()
         ["Tap the floating logo or press LeftControl to show/hide the menu."] = "Chạm logo nổi hoặc nhấn LeftControl để ẩn/hiện menu.",
         ["Use the search box at the top to find any feature by name."] = "Dùng ô tìm kiếm phía trên để tìm nhanh chức năng theo tên.",
         ["Tap a section title to collapse it. The number next to a tab = features turned on there."] = "Chạm tiêu đề một mục để thu gọn. Số bên cạnh tên tab = số chức năng đang bật trong tab đó.",
-        ["Something wrong? Setting tab → Health Check → copy the report and send it."] = "Gặp lỗi? Vào tab Cài đặt → Kiểm tra toàn bộ → sao chép báo cáo và gửi đi.",
-        ["Health Check"] = "Kiểm tra toàn bộ",
-        ["Checks every tab, game object, server call, toggle and every error since the script started. The full report is copied to clipboard."] = "Kiểm tra mọi tab, đối tượng trong game, lệnh gọi server, công tắc và mọi lỗi từ lúc chạy script. Báo cáo đầy đủ được sao chép sẵn.",
-        ["Run full check (copy report)"] = "Chạy kiểm tra toàn bộ (sao chép báo cáo)",
-        ["Clear error log"] = "Xóa nhật ký lỗi",
         ["New Features"] = "Tính năng mới",
         ["Shop Stock"] = "Hàng đang bán",
         ["Refresh Stock"] = "Làm mới hàng đang bán",
@@ -890,11 +755,6 @@ local _mM = (function()
         ["3000 Fragments each, stops when you get the target race"] = "3000 Fragments mỗi lần, tự dừng khi ra đúng tộc mong muốn",
         ["Rod"] = "Cần câu",
         ["Any"] = "Bất kỳ",
-        ["Debug Tools"] = "Công cụ dò lỗi",
-        ["Stand near the quest NPC (or take a quest), then press the button below. The result is copied to clipboard."] = "Đứng gần NPC giao nhiệm vụ (hoặc đã nhận nhiệm vụ) rồi bấm nút bên dưới. Kết quả sẽ được sao chép sẵn.",
-        ["Debug quest (copy result)"] = "Dò lỗi nhiệm vụ (sao chép kết quả)",
-        ["Debug result copied. Paste it into a message to send."] = "Đã sao chép kết quả dò lỗi. Dán vào tin nhắn để gửi.",
-        ["Debug result saved to Kairo Hub/quest_debug.txt"] = "Đã lưu kết quả vào Kairo Hub/quest_debug.txt",
         ["Shop"] = "Cửa hàng",
         ["Misc Shop"] = "Cửa hàng khác",
         ["Redeem Code"] = "Nhập toàn bộ code",
@@ -3605,7 +3465,6 @@ REDEEM_CODES = {
     "fruitconcepts",
 }
 SectionShopMisc.CreateButton({ Title = "Redeem Code" }, function()
-    LPH_ATTRIBUTES(VM(NONE))
     for _nE, _nF in REDEEM_CODES do
         game.ReplicatedStorage.Remotes.Redeem:InvokeServer(_nF)
     end
@@ -3692,9 +3551,6 @@ SectionShopFighting.CreateToggle({ Title = "Black Leg", Desc = nil, Default = fa
                     end
                     getgenv().BackupTween(_nW.HumanoidRootPart.CFrame * CFrame.new(0, 4, 4))
                 end)
-                if _nY then
-                    print(_nY)
-                end
             end
         end)
     end
@@ -3712,9 +3568,6 @@ SectionShopFighting.CreateToggle({ Title = "Fishman Karate", Desc = nil, Default
                     end
                     getgenv().BackupTween(_oa.HumanoidRootPart.CFrame * CFrame.new(0, 4, 4))
                 end)
-                if _oc then
-                    print(_oc)
-                end
             end
         end)
     end
@@ -5086,9 +4939,6 @@ spawn(function()
             end
             StatusMoon.SetText("Moon Phase: " .. CheckMoon() .. " | " .. function8())
         end)
-        if _sM then
-            print(_sM)
-        end
     end
 end)
 LocalPlayerMain = Main.CreatePage({ Page_Name = "LocalPlayer", Page_Title = "LocalPlayer" })
@@ -6805,17 +6655,8 @@ do
         return _zC
     end
     local _zD, _zE, _zF, _zG = false, false, 0, 0
-    local function _zH(...)
-        if getgenv().DebugSea3 then
-            print("[Sea3]", ...)
-        end
-    end
     local _zI = 0
     local function _zJ(_zK)
-        if getgenv().DebugSea3 and tick() - _zI > 3 then
-            _zI = tick()
-            print("[Sea3] bỏ qua cổng:", _zK)
-        end
     end
     local function _zL()
         _wU.LastCall = tick()
@@ -6850,7 +6691,6 @@ do
             _xa(_zU, CFrame.new(_zQ), tonumber(Settings["Speed Tween "]) or 300, 8)
             task.wait(0.15)
         end
-        _zH("flyTo timeout/huỷ", _zQ)
         return false
     end
     local function _zV()
@@ -6880,18 +6720,14 @@ do
                 return false
             end
             if _yU(_Ad.Position) == _Aa then
-                _zH("đã gần", _Aa, "sau", math.floor((tick() - _Ac) * 10) / 10, "s")
                 return true
             end
-            _zH("chưa gần", _Aa, "(đang gần", _yU(_Ad.Position) .. ") -> nhảy")
             _zV()
             _zM(0.6)
         end
-        _zH("nhảy timeout, vẫn chưa tới", _Aa)
         return false
     end
     local function _Ae(_Af)
-        _zH("hop ->", _Af.to, "bay tới", _Af.fly)
         if not _zP(_Af.fly) then
             return false
         end
@@ -6910,7 +6746,6 @@ do
             _zM(0.6)
             local _Ah = getHRP()
             local _Ai = _Ah and _Ag and (_Ah.Position - _Ag).Magnitude > 500
-            _zH("TravelToSubmergedIsland dịch chuyển:", _Ai)
             return _Ai and true or false
         end
         if _Af.ent then
@@ -6922,17 +6757,14 @@ do
                 local _Am, _An = pcall(function()
                     return game.ReplicatedStorage.Remotes.CommF_:InvokeServer("requestEntrance", _Af.ent)
                 end)
-                _zH("requestEntrance lần", _Al, _Af.ent, "ok=", _Am, "res=", typeof(_An), tostring(_An))
                 _zM(0.6)
                 local _Ao = getHRP()
                 if _Ao and _Aj and (_Ao.Position - _Aj).Magnitude > 500 then
                     _Ak = true
                     break
                 end
-                _zH("chưa bị dịch chuyển, vị trí hiện tại", _Ao and _Ao.Position)
             end
             if not _Ak then
-                _zH("requestEntrance KHÔNG dịch chuyển sau 3 lần ->", _Af.to)
                 return false
             end
         else
@@ -6947,7 +6779,6 @@ do
         end
         _Ap.CFrame = _Ap.CFrame + Vector3.new(0, _yL, 0)
         local _Aq = _yU(_Ap.Position)
-        _zH("xong hop, đang ở", _Aq, "mong đợi", _Af.to, _Ap.Position)
         return _Aq == _Af.to
     end
     function _yI.Cancel()
@@ -6980,19 +6811,14 @@ do
                 _Au[#_Au + 1] = "Castle>Tiki"
             end
             _Au[#_Au + 1] = "Tiki>Submerged"
-            _zH("tàu ngầm ->", _Av, "route", _Aw, table.concat(_Au, " | "))
         else
             local _Ax = _ze(_As)
             local _Ay = _yU(_At)
-            if getgenv().DebugSea3 and _yU(_As) ~= _Ax then
-                _zH("đích gần", _yU(_As), "nhưng cổng đang đóng -> dùng", _Ax)
-            end
             if _Ay == _Ax then
                 _zJ("player và đích cùng gần đảo " .. _Ay)
                 return false
             end
             _Au = _zz(_Ay, _Ax)
-            _zH("route", _Ay, "->", _Ax, table.concat(_Au, " | "))
         end
         for _Az, _AA in ipairs(_Au) do
             local _AB = _yK[_AA].need
@@ -7016,7 +6842,6 @@ do
             end
         end
         _zD = false
-        _zH("kết quả chuỗi:", _AC)
         if _AC then
             _zG = 0
         else
@@ -7056,9 +6881,6 @@ do
             local _AQ = game:GetService("VirtualInputManager")
             while tick() - _AH.tick < 0.6 do
                 local _AR, _AS = _AI(_AH.pos)
-                if getgenv().DebugTreeClick then
-                    print("[TreeClick]", math.floor(_AR), math.floor(_AS))
-                end
                 _AQ:SendMouseButtonEvent(_AR, _AS, 0, true, game, 1)
                 _AQ:SendMouseButtonEvent(_AR, _AS, 0, false, game, 1)
                 task.wait()
@@ -7083,9 +6905,6 @@ do
         end
     end
     local function _AZ(...)
-        if getgenv().DebugTemple then
-            print("[Temple]", ...)
-        end
     end
     getgenv().EnterTempleOfTime = function(_Ba)
         if _AU then
@@ -7154,9 +6973,6 @@ do
         local _Bn, _Bo = pcall(function()
             return game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("GetUnlockables")
         end)
-        if getgenv().DebugUnlock then
-            print("[Unlock]", _Bm, _Bn, typeof(_Bo), type(_Bo) == "table" and tostring(_Bo[_Bm]) or "-")
-        end
         if _Bn and type(_Bo) == "table" and _Bo[_Bm] then
             _Bk[_Bm] = true
         end
@@ -7178,9 +6994,6 @@ do
             return _Br and _Br:InvokeServer("AskKilledTikiBoss")
         end)
         getgenv().TikiBossRaw = _Bt
-        if getgenv().DebugTikiBoss then
-            print("[TikiBoss]", _Bs, typeof(_Bt), tostring(_Bt))
-        end
         if _Bs and _Bt == true then
             _Bp = true
         end
@@ -7192,7 +7005,6 @@ function toTarget(_Bu, _Bv)
     if os.clock() - (getgenv().KairoLastToggleOff or -10) < 0.6 then
         return
     end
-    LPH_ATTRIBUTES(VM(NONE))
     if typeof(_Bu) ~= "CFrame" then
         return
     end
@@ -7541,9 +7353,6 @@ spawn(function()
                 end
             end
         end)
-        if _Cf then
-            print(_Cf)
-        end
     end
 end)
 function equiptool(_Cg)
@@ -7707,7 +7516,6 @@ function attackMelee(_Dm)
     end
 end
 AttackFunction = function(_Du)
-    LPH_ATTRIBUTES(VM(NONE))
     if _bP.Character.Stun.Value ~= 0 then
         return
     end
@@ -7724,7 +7532,6 @@ AttackFunction = function(_Du)
     end
 end
 getgenv().AttackFunctionnhungSuperTrial = function()
-    LPH_ATTRIBUTES(VM(NONE))
     if _bP.Character.Stun.Value ~= 0 then
         return
     end
@@ -8354,9 +8161,6 @@ SettingFarmMainSection.CreateToggle(
                             getgenv().AttackFunctionnhungSuperTrial()
                         end
                     end)
-                    if _GD then
-                        print(_GD)
-                    end
                 end
             end)
         end
@@ -8874,17 +8678,6 @@ local function _Jc(_Jd, _Je)
 end
 TakeQuestLevel = function()
     local _Jj = _IM(_bP.Data.Level.Value)
-    if getgenv().DebugFarmLevel then
-        print(
-            ("[TakeQuestLevel] Level=%s Found=%s Pos=%s Mob=%s QuestName=%s"):format(
-                tostring(_bP.Data.Level.Value),
-                tostring(_Jj ~= nil),
-                tostring(_Jj and _Jj.Pos),
-                tostring(_Jj and _Jj.Mob),
-                tostring(_Jj and _Jj.QuestName)
-            )
-        )
-    end
     if not _Jj or not _Jj.Pos then
         return
     end
@@ -9468,9 +9261,6 @@ function FarmMethod()
         end
     end
     _Ln = _Lo or (GetNameDoubleQuest()) or (GetLevelQuestMob and GetLevelQuestMob()) or ""
-    if getgenv().DebugFarmLevel then
-        print(("[FarmMethod] HasQuest=%s f=%s"):format(tostring(HasQuest()), tostring(_Ln)))
-    end
     if not HasQuest() and typeof(_Ln) == "string" then
         TakeQuestLevel()
     else
@@ -9680,9 +9470,6 @@ spawn(function()
                 FarmMethod()
             end
         end)
-        if _LE then
-            print(_LE)
-        end
     end
 end)
 stackFarmMain = Main.CreatePage({ Page_Name = "Stack Farming", Page_Title = "Stack Farming" })
@@ -10860,9 +10647,6 @@ task.spawn(function()
                 StackFarmOther = true
             end
         end)
-        if _Oq then
-            print(_Oq)
-        end
     end
 end)
 FarmotherMain = Main.CreatePage({ Page_Name = "Farming Other", Page_Title = "Farming Other" })
@@ -11253,9 +11037,6 @@ FishingSection.CreateToggle(
                             end
                         end
                     end)
-                    if _Sv then
-                        print(_Sv)
-                    end
                 end
             end)
         end
@@ -11272,9 +11053,6 @@ FishingSection.CreateToggle(
                     local _Sy, _Sz = pcall(function()
                         _Sw.InvokeServer("FishingNPC", "SellFish")
                     end)
-                    if _Sz then
-                        print(_Sz)
-                    end
                 end
             end)
         end
@@ -11295,9 +11073,6 @@ FishingSection.CreateToggle(
                             _SB.RemoteEvent:FireServer(unpack({ [1] = "Open" }))
                         end
                     end)
-                    if _SD then
-                        print(_SD)
-                    end
                 end
             end)
         end
@@ -11358,9 +11133,6 @@ FishingSection.CreateToggle(
                         end
                         task.wait(2)
                     end)
-                    if _SS then
-                        print(_SS)
-                    end
                 end
             end)
         end
@@ -11413,9 +11185,6 @@ AttackAllMobSection.CreateToggle(
                         until not IsMobAlive(_Tb) or not Settings["Auto Attack All Mob and Boss"] or not StackFarmOther
                     end
                 end)
-                if _Td then
-                    print(_Td)
-                end
             end
         end)
         SaveSettings("Auto Attack All Mob and Boss", _Ta)
@@ -11811,9 +11580,6 @@ QuestDragonSection.CreateToggle(
                     local _TW, _TX = pcall(function()
                         AutoQuestDojo()
                     end)
-                    if _TX then
-                        print(_TX)
-                    end
                 end
             end)
         end
@@ -12067,9 +11833,6 @@ QuestDragonSection.CreateToggle(
                     local _UK, _UL = pcall(function()
                         AutoDragonHunter()
                     end)
-                    if _UL then
-                        print(_UL)
-                    end
                 end
             end)
         end
@@ -12306,9 +12069,6 @@ FarmChestSection.CreateToggle(
                     local _Vx, _Vy = pcall(function()
                         AutoChest()
                     end)
-                    if _Vy then
-                        print(_Vy)
-                    end
                 end
             end)
         end
@@ -12683,9 +12443,6 @@ AutoKillMobSection.CreateToggle(
                     local _Wy, _Wz = pcall(function()
                         FarmSelectMob()
                     end)
-                    if _Wz then
-                        print(_Wz)
-                    end
                 end
             end)
         end
@@ -13118,9 +12875,6 @@ RaidsSection.CreateToggle({ Title = "Auto Raid", Desc = nil, Default = Settings[
                         end
                     end
                 end)
-                if _Xy then
-                    print(_Xy)
-                end
             end
         end)
     end
@@ -13306,9 +13060,6 @@ MultiRaidsSection.CreateToggle(
                     local _Yi, _Yj = pcall(function()
                         Multiraid(Settings["Select Raid"])
                     end)
-                    if _Yj then
-                        print(_Yj)
-                    end
                 end
             end)
         end
@@ -13320,9 +13071,6 @@ local function _Yn()
         return game:GetService("ReplicatedStorage").Modules.Net["RF/GachaNetworkRF"]
             :InvokeServer({ Context = "Purchase", BoxName = "ZiolesGacha" })
     end)
-    if getgenv().DebugGacha then
-        print("[Gacha] Purchase ok=", _Yo, "res=", typeof(_Yp), tostring(_Yp))
-    end
     return _Yo and _Yp ~= nil and _Yp ~= false
 end
 function RandomFruit()
@@ -13486,9 +13234,6 @@ DungeonJoinSection.CreateToggle(
                         end
                     end
                 end)
-                if _Zd then
-                    print(_Zd)
-                end
             end
         end)
         SaveSettings("Auto Join Dungeon", _YW)
@@ -14910,7 +14655,6 @@ FarmingSeaEventSection.CreateToggle(
                         AutoSeabeast()
                     end)
                     if not _bcX and _bcY then
-                        print(_bcY)
                         WarnOnce(
                             "SeaEventErr",
                             KairoL("Sự kiện biển gặp lỗi: ", "Sea Event error: ") .. tostring(_bcY)
@@ -15697,9 +15441,6 @@ LeviathanEventSection.CreateToggle(
                     local _beP, _beQ = pcall(function()
                         AutoFindLeviathan()
                     end)
-                    if _beQ then
-                        print(_beQ)
-                    end
                 end
             end)
         end
@@ -15728,9 +15469,6 @@ LeviathanEventSection.CreateToggle(
                             end
                         end
                     end)
-                    if _beY then
-                        print(_beY)
-                    end
                 end
             end)
         end
@@ -15746,9 +15484,6 @@ LeviathanEventSection.CreateToggle(
                     local _bfa, _bfb = pcall(function()
                         DestroyIDK()
                     end)
-                    if _bfb then
-                        print(_bfb)
-                    end
                 end
             end)
         end
@@ -16053,9 +15788,6 @@ LeviathanEventSection.CreateToggle(
                     local _bfZ, _bga = pcall(function()
                         AutoAttackLeviathan()
                     end)
-                    if _bga then
-                        print(_bga)
-                    end
                 end
             end)
         end
@@ -16171,9 +15903,6 @@ LeviathanEventSection.CreateToggle({
                 local _bgv, _bgw = pcall(function()
                     ShootHeartLeviathan()
                 end)
-                if _bgw then
-                    print(_bgw)
-                end
             end
         end)
     end
@@ -16961,9 +16690,6 @@ RaceDracoSection.CreateToggle({
                 local _bil, _bim = pcall(function()
                     AutoUpgradeRaceDraco()
                 end)
-                if _bim then
-                    print(_bim)
-                end
             end
         end)
     end
@@ -17108,9 +16834,6 @@ ToggleAutoTrialDraco = RaceDracoSection.CreateToggle(
                             end
                         end
                     end)
-                    if _biR then
-                        print(_biR)
-                    end
                 end
             end)
         end
@@ -17835,9 +17558,6 @@ RaceDracoSection.CreateToggle({
                 local _bkJ, _bkK = pcall(function()
                     FullyDraco()
                 end)
-                if _bkK then
-                    print(_bkK)
-                end
             end
         end)
     end
@@ -18328,9 +18048,6 @@ RaceNormalSection.CreateToggle(
                     local _blJ, _blK = pcall(function()
                         UpgradeRaceV2AndV3()
                     end)
-                    if _blK then
-                        print(_blK)
-                    end
                 end
             end)
         end
@@ -18517,9 +18234,6 @@ RaceNormalSection.CreateToggle(
                     local _bmf, _bmg = pcall(function()
                         GetCyborg()
                     end)
-                    if _bmg then
-                        print(_bmg)
-                    end
                 end
             end)
         end
@@ -18666,9 +18380,6 @@ RaceNormalSection.CreateToggle(
                     local _bmo, _bmp = pcall(function()
                         GetRaceGhoul()
                     end)
-                    if _bmp then
-                        print(_bmp)
-                    end
                 end
             end)
         end
@@ -18920,9 +18631,6 @@ getgenv().ToggleAutoChooseGears = RaceV4Section.CreateToggle(
                     local _bmS, _bmT = pcall(function()
                         ChooseGearV4()
                     end)
-                    if _bmT then
-                        print(_bmT)
-                    end
                 end
             end)
         end
@@ -18989,9 +18697,6 @@ RaceV4Section.CreateToggle(
                             end
                         end
                     end)
-                    if _bmZ then
-                        print(_bmZ)
-                    end
                 end
             end)
         end
@@ -19585,12 +19290,7 @@ end)
 spawn(function()
     while task.wait(0.1) do
         if Settings["Auto Trial"] then
-            local _boT, _boU = pcall(function()
-                AutoTrialV4()
-            end)
-            if _boU then
-                print(_boT, _boU)
-            end
+            pcall(AutoTrialV4)
         end
         pcall(function()
             if
@@ -19697,9 +19397,6 @@ GetItemsSection.CreateToggle(
                     local _bpk, _bpl = pcall(function()
                         GetRainBowHaki()
                     end)
-                    if _bpl then
-                        print(_bpl)
-                    end
                 end
             end)
         end
@@ -20056,9 +19753,6 @@ GetItemsSection.CreateToggle(
                     local _bpY, _bpZ = pcall(function()
                         AutoSoulGuitar()
                     end)
-                    if _bpZ then
-                        print(_bpZ)
-                    end
                 end
             end)
         end
@@ -20547,9 +20241,6 @@ GetItemsSection.CreateToggle({ Title = "Auto CDK", Desc = nil, Default = Setting
                 local _brg, _brh = pcall(function()
                     GetCDK()
                 end)
-                if _brh then
-                    print(_brh)
-                end
             end
         end)
     end
@@ -20616,9 +20307,6 @@ GetItemsSection.CreateToggle(
                     local _brl, _brm = pcall(function()
                         GetYama()
                     end)
-                    if _brm then
-                        print(_brm)
-                    end
                 end
             end)
         end
@@ -20714,9 +20402,6 @@ GetItemsSection.CreateToggle(
                     local _brE, _brF = pcall(function()
                         GetTushita()
                     end)
-                    if _brF then
-                        print(_brF)
-                    end
                 end
             end)
         end
@@ -21349,9 +21034,6 @@ MasteryWeaponSection.CreateToggle(
                             table.insert(BlMeleeFarmMastery, _bsw)
                         end
                     end)
-                    if _bsz then
-                        print(_bsz)
-                    end
                 end
             end)
         end
@@ -21609,9 +21291,6 @@ UpgradeWeaponSection.CreateToggle(
                     local _btA, _btB = pcall(function()
                         AutoUpgradeWeapon("Sword")
                     end)
-                    if _btB then
-                        print(_btB)
-                    end
                 end
             end)
         end
@@ -21627,9 +21306,6 @@ UpgradeWeaponSection.CreateToggle(
                     local _btD, _btE = pcall(function()
                         AutoUpgradeWeapon("Gun")
                     end)
-                    if _btE then
-                        print(_btE)
-                    end
                 end
             end)
         end
@@ -22121,9 +21797,6 @@ FarmingVolcanoSection.CreateToggle({
                 local _buz, _buA = pcall(function()
                     AutoAttackVolcano()
                 end)
-                if _buA then
-                    print(_buA)
-                end
             end
         end)
     end
@@ -22645,9 +22318,6 @@ FullyVolcanoSection.CreateToggle({
                 local _bvz, _bvA = pcall(function()
                     FullyEventVolcano()
                 end)
-                if _bvA then
-                    print(_bvA)
-                end
             end
         end)
     end
@@ -22918,9 +22588,6 @@ ESPSection.CreateToggle({ Title = "ESP Fruit", Desc = nil, Default = Settings["E
                 local _bws, _bwt = pcall(function()
                     EspFruit()
                 end)
-                if _bwt then
-                    print(_bwt)
-                end
             end
         end)
     end
@@ -24431,54 +24098,6 @@ local _kairoExtras2 = function()
         end)
     end)
 
-    -- ---------- 4. Dò remote mới (để chỉnh cách gọi cho đúng) ----------
-    local pr = ExtrasPage.CreateSection("Remote Probe")
-    local prLabel = pr.CreateLabel({
-        Title = "Calls the new game remotes (read-only) and copies what they return, so the developer can fix the features above.",
-    })
-    pr.CreateButton({ Title = "Probe new remotes (copy result)" }, function()
-        local out = {
-            "===== KAIRO HUB - DÒ REMOTE MỚI =====",
-            os.date("%Y-%m-%d %H:%M:%S") .. " | PlaceId " .. tostring(game.PlaceId),
-        }
-        local tests = {
-            { "RF/GetFishTournamentStartEnd", {} },
-            { "RF/WorldTeleporter", { { Type = "GetLocations" } } },
-
-            { "RF/SubmarineTransportation", { "GetAvailableLocations" } },
-            { "RF/GetRealmIslands", {} },
-        }
-        for _, t in ipairs(tests) do
-            local rf = net(t[1])
-            if not rf then
-                table.insert(out, t[1] .. " " .. ser(t[2]) .. " -> KHÔNG CÓ REMOTE")
-            else
-                prLabel.SetText(L("Đang dò ", "Probing ") .. _ .. "/" .. #tests .. ": " .. t[1])
-                local ok, r1, r2 = invokeTimeout(rf, t[2], 5)
-                table.insert(
-                    out,
-                    t[1]
-                        .. " "
-                        .. ser(t[2])
-                        .. " -> "
-                        .. (ok and (ser(r1) .. (r2 ~= nil and (" | " .. ser(r2)) or "")) or ("ERR " .. tostring(r1)))
-                )
-            end
-        end
-        table.insert(out, "Blue Moon attr: " .. tostring(game:GetService("Lighting"):GetAttribute("IsBlueMoon")))
-        table.insert(out, "Lần đi nhanh gần nhất: " .. table.concat(getgenv().KairoTravelLog or { "-" }, " || "))
-        local txt = table.concat(out, "\n")
-        pcall(function()
-            writefile(FolderName .. "/remote_probe.txt", txt)
-        end)
-        local copied = pcall(function()
-            setclipboard(txt)
-        end)
-        prLabel.SetText(
-            copied and L("Đã sao chép kết quả, dán vào chat để gửi.", "Result copied.")
-                or L("Đã lưu Kairo Hub/remote_probe.txt", "Saved to Kairo Hub/remote_probe.txt")
-        )
-    end)
 end
 local _okEx2, _errEx2 = pcall(_kairoExtras2)
 if not _okEx2 then
@@ -24508,646 +24127,6 @@ do
 end
 SettingPage = Main.CreatePage({ Page_Name = "Setting", Page_Title = "Setting Tab" })
 _mM.AddLanguageSection(SettingPage.CreateSection("Language"))
-do
-    -- ===================== Công cụ dò lỗi nhiệm vụ =====================
-    local function _dPath(_i)
-        local _ok, _p = pcall(function()
-            return _i:GetFullName()
-        end)
-        return _ok and _p or tostring(_i)
-    end
-    local function _dVis(_i)
-        local _ok, _v = pcall(_bb_visible, _i)
-        return _ok and _v
-    end
-    local function _dCall(_name, _fn)
-        local _ok, _r = pcall(_fn)
-        return _name .. " = " .. (_ok and tostring(_r) or ("LỖI: " .. tostring(_r)))
-    end
-    function KairoQuestDebug()
-        local _out = {}
-        local function add(_l)
-            _out[#_out + 1] = tostring(_l)
-        end
-        local _lp = game:GetService("Players").LocalPlayer
-        local _pg = _lp:FindFirstChild("PlayerGui")
-        add("===== KAIRO HUB - DÒ LỖI NHIỆM VỤ =====")
-        add("Thời gian: " .. os.date("%Y-%m-%d %H:%M:%S") .. " | PlaceId: " .. tostring(game.PlaceId))
-        add(_dCall("Executor", function()
-            return identifyexecutor and identifyexecutor() or "?"
-        end))
-        add(_dCall("Level", function()
-            return _lp.Data.Level.Value
-        end))
-        add("--- Ngôn ngữ ---")
-        add(_dCall("LocaleId người chơi", function()
-            return _lp.LocaleId
-        end))
-        add(_dCall("RobloxLocaleId", function()
-            return game:GetService("LocalizationService").RobloxLocaleId
-        end))
-        add(_dCall("SystemLocaleId", function()
-            return game:GetService("LocalizationService").SystemLocaleId
-        end))
-        add("--- Nhiệm vụ script muốn nhận ---")
-        add(_dCall("Nhiệm vụ theo level", function()
-            local _q = _IM(_lp.Data.Level.Value)
-            return ("QuestName=%s Id=%s Mob=%s NPC=%s Lv=%s"):format(
-                tostring(_q.QuestName),
-                tostring(_q.Id),
-                tostring(_q.Mob),
-                tostring(_q.Name),
-                tostring(_q.Level)
-            )
-        end))
-        local _ls = getgenv().KairoLastStartQuest
-        add(
-            "Lần gọi StartQuest gần nhất: "
-                .. (
-                    _ls
-                        and ("%s | %s id=%s ok=%s kq=%s"):format(
-                            _ls.Time,
-                            _ls.Quest,
-                            _ls.Id,
-                            tostring(_ls.Ok),
-                            _ls.Result
-                        )
-                    or "chưa gọi"
-                )
-        )
-        add("--- Kết quả nhận diện ---")
-        add(_dCall("HasQuest()", HasQuest))
-        add(_dCall("GuideModule QuestData (DontQuest)", function()
-            return DontQuest()
-        end))
-        add(_dCall("Tên quái trong QuestData", function()
-            return GetNameDoubleQuest()
-        end))
-        add(_dCall("Khung Main.Quest hiện (_P)", _P))
-        add(_dCall("GetQuestTitle()", GetQuestTitle))
-        add(_dCall("QuestProgressText()", QuestProgressText))
-        add(_dCall("GetQuestText() (300 ký tự đầu)", function()
-            return string.sub(GetQuestText(), 1, 300)
-        end))
-        add("--- Khung giao diện có chữ 'quest' ---")
-        _qrTime = -10
-        for _k, _root in ipairs(GetQuestRoots()) do
-            if _k > 8 then
-                break
-            end
-            add(("[%d] %s | hiện=%s | lớp=%s"):format(_k, _dPath(_root), tostring(_dVis(_root)), _root.ClassName))
-            local _n = 0
-            for _, _d in ipairs(_root:GetDescendants()) do
-                if (_d:IsA("TextLabel") or _d:IsA("TextButton")) and _d.Text:find("%S") then
-                    _n = _n + 1
-                    if _n > 15 then
-                        add("    ...")
-                        break
-                    end
-                    add(("    - %s = %q (hiện=%s)"):format(_d.Name, string.sub(_d.Text, 1, 80), tostring(_dVis(_d))))
-                end
-            end
-        end
-        add("--- Chữ dạng (x/y) đang hiện trong PlayerGui ---")
-        if _pg then
-            local _n = 0
-            for _, _d in ipairs(_pg:GetDescendants()) do
-                if (_d:IsA("TextLabel") or _d:IsA("TextButton")) and _d.Text:find("%d+%s*/%s*%d+") and _dVis(_d) then
-                    _n = _n + 1
-                    if _n > 15 then
-                        break
-                    end
-                    add(("    %s = %q"):format(_dPath(_d), string.sub(_d.Text, 1, 80)))
-                end
-            end
-        end
-        add("--- Farm Katakuri / Bone / Tyrant ---")
-        local _seaName = game.PlaceId == getgenv().CheckPlaceId and "Sea 3"
-            or game.PlaceId == getgenv().CheckPlaceId2 and "Sea 2"
-            or game.PlaceId == getgenv().CheckPlaceId3 and "Sea 1"
-            or "?"
-        add("Đang ở: " .. _seaName .. " (Katakuri, Bone, Tyrant chỉ có ở Sea 3)")
-        add(
-            "Kiểu farm đang chọn: "
-                .. tostring(Settings["Select Method Farm"])
-                .. " | Tự nhận nhiệm vụ: "
-                .. tostring(Settings["Auto Quest [Katakuri/Bone/Tyrant]"])
-        )
-        for _, _grp in ipairs({
-            { "Katakuri", _HQ, "CakeQuest2" },
-            { "Bone", _HS, "HauntedQuest2" },
-            { "Tyrant", _HT, "TikiQuest3" },
-        }) do
-            local _found = {}
-            for _, _mn in ipairs(_grp[2] or {}) do
-                local _okS, _sp = pcall(DetectPartSpawnMob, _mn)
-                table.insert(_found, _mn .. "=" .. ((_okS and _sp) and "có" or "KHÔNG"))
-            end
-            pcall(function()
-                if not getgenv().questpoint[_grp[3]] then
-                    CFrameQuest()
-                end
-            end)
-            add(
-                ("%s: điểm spawn [%s] | NPC nhiệm vụ %s: %s"):format(
-                    _grp[1],
-                    table.concat(_found, ", "),
-                    _grp[3],
-                    getgenv().questpoint[_grp[3]] and "có" or "KHÔNG"
-                )
-            )
-        end
-        add(_dCall("Cake Prince đang xuất hiện", function()
-            return CheckNameBoss("Cake Prince") ~= nil
-        end))
-        add("--- Main GUI ---")
-        if _pg then
-            for _, _nm in ipairs({ "Main", "Main (minimal)" }) do
-                local _m = _pg:FindFirstChild(_nm)
-                add(_nm .. ": " .. (_m and ("có, Enabled=" .. tostring(_m.Enabled)) or "không có"))
-                if _m then
-                    local _q = _m:FindFirstChild("Quest")
-                    add("   Quest: " .. (_q and ("có, hiện=" .. tostring(_dVis(_q))) or "không có"))
-                end
-            end
-        end
-        add("===== HẾT =====")
-        local _txt = table.concat(_out, "\n")
-        pcall(function()
-            if not isfolder(FolderName) then
-                makefolder(FolderName)
-            end
-            writefile(FolderName .. "/quest_debug.txt", _txt)
-        end)
-        local _copied = pcall(function()
-            setclipboard(_txt)
-        end)
-        for _, _l in ipairs(_out) do
-            print("[KairoDebug] " .. _l)
-        end
-        _mM.CreateNoti({
-            Title = "Kairo Hub",
-            Desc = _copied and "Debug result copied. Paste it into a message to send."
-                or "Debug result saved to Kairo Hub/quest_debug.txt",
-            ShowTime = 6,
-        })
-        return _txt
-    end
-    local _dbgSec = SettingPage.CreateSection("Debug Tools")
-    _dbgSec.CreateLabel({
-        Title = "Stand near the quest NPC (or take a quest), then press the button below. The result is copied to clipboard.",
-    })
-    _dbgSec.CreateButton({ Title = "Debug quest (copy result)" }, function()
-        KairoQuestDebug()
-    end)
-end
-local _kairoHealth = function()
-    -- ===================== Công cụ KIỂM TRA TOÀN BỘ =====================
-    local RS = game:GetService("ReplicatedStorage")
-    local LP = game:GetService("Players").LocalPlayer
-    local EXPECTED_PAGES = {
-        "Quick Start",
-        "Teleport",
-        "Status And Server",
-        "Farming",
-        "Setting Farm",
-        "Boss",
-        "Farming Other",
-        "Sea Event",
-        "Volcano Event",
-        "Fruit and Raid, Dungeon",
-        "Upgrade Race",
-        "Get and Upgrade Items",
-        "Devil Fruit Tab",
-        "Shop",
-        "LocalPlayer",
-        "PVP",
-        "ESP",
-        "Tab Webhook",
-        "Setting",
-    }
-    local EXEC_FUNCS = {
-        "getgenv",
-        "getconnections",
-        "firetouchinterest",
-        "fireproximityprompt",
-        "sethiddenproperty",
-        "setclipboard",
-        "writefile",
-        "readfile",
-        "isfolder",
-        "makefolder",
-        "hookmetamethod",
-        "getnamecallmethod",
-        "newcclosure",
-        "getrawmetatable",
-        "isnetworkowner",
-        "queue_on_teleport",
-        "getnilinstances",
-        "identifyexecutor",
-    }
-    local GAME_PATHS = {
-        {
-            "Remote CommF_",
-            function()
-                return RS.Remotes.CommF_
-            end,
-        },
-        {
-            "Modules.Net",
-            function()
-                return RS.Modules.Net
-            end,
-        },
-        {
-            "Net RE/RegisterAttack (đánh nhanh)",
-            function()
-                return RS.Modules.Net["RE/RegisterAttack"]
-            end,
-        },
-        {
-            "Net RE/RegisterHit (đánh nhanh)",
-            function()
-                return RS.Modules.Net["RE/RegisterHit"]
-            end,
-        },
-        {
-            "Net RF/HiddenAbilitiesRF (kỹ năng ẩn)",
-            function()
-                return RS.Modules.Net["RF/HiddenAbilitiesRF"]
-            end,
-        },
-        {
-            "Net RF/EnchantInvoke (enchant)",
-            function()
-                return RS.Modules.Net["RF/EnchantInvoke"]
-            end,
-        },
-        {
-            "GuideModule",
-            function()
-                return RS.GuideModule
-            end,
-        },
-        {
-            "workspace.Enemies (quái)",
-            function()
-                return workspace.Enemies
-            end,
-        },
-        {
-            "workspace.Characters",
-            function()
-                return workspace.Characters
-            end,
-        },
-        {
-            "_WorldOrigin.EnemySpawns (điểm spawn quái)",
-            function()
-                return workspace._WorldOrigin.EnemySpawns
-            end,
-        },
-        {
-            "_WorldOrigin.Locations (đảo)",
-            function()
-                return workspace._WorldOrigin.Locations
-            end,
-        },
-        {
-            "workspace.Map",
-            function()
-                return workspace.Map
-            end,
-        },
-        {
-            "PlayerGui.Main",
-            function()
-                return LP.PlayerGui.Main
-            end,
-        },
-        {
-            "Giao diện HUD mới (HUDRoot…CoreSafeArea)",
-            function()
-                return LP.PlayerGui.HUDRoot.Root.HUD.CoreSafeArea
-            end,
-        },
-        {
-            "Data.Level",
-            function()
-                return LP.Data.Level
-            end,
-        },
-        {
-            "Data.Beli",
-            function()
-                return LP.Data.Beli
-            end,
-        },
-        {
-            "Data.Fragments",
-            function()
-                return LP.Data.Fragments
-            end,
-        },
-        {
-            "Data.DevilFruit",
-            function()
-                return LP.Data.DevilFruit
-            end,
-        },
-        {
-            "Data.Race",
-            function()
-                return LP.Data.Race
-            end,
-        },
-    }
-    local SCRIPT_FUNCS = {
-        "HasQuest",
-        "GetQuestText",
-        "GetQuestTitle",
-        "QuestProgressText",
-        "TakeQuestLevel",
-        "GetLevelQuestMob",
-        "BringMob",
-        "isnetworkowner2",
-        "toTarget",
-        "SaveSettings",
-        "SaveSettingsNow",
-        "FireButton",
-        "ToggleNoclip",
-        "DetectItemPlr",
-        "KairoQuestDebug",
-    }
-    local REMOTE_TESTS = {
-        {
-            "Đọc kho đồ (ItemReplicationService)",
-            function()
-                local inv = KairoGetInventory()
-                return type(inv) == "table" and #inv > 0
-            end,
-        },
-        {
-            "CommF GetFruits (shop trái)",
-            function()
-                local r = CommF:InvokeServer("GetFruits", false)
-                return type(r) == "table"
-            end,
-        },
-        {
-            "CommF UpgradeRace Check",
-            function()
-                return CommF:InvokeServer("UpgradeRace", "Check") ~= nil
-            end,
-        },
-        {
-            "Net HiddenAbilities GetList",
-            function()
-                local rf = RS.Modules.Net:FindFirstChild("RF/HiddenAbilitiesRF")
-                if not rf then
-                    return false
-                end
-                local r = rf:InvokeServer({ Context = "GetList" })
-                return type(r) == "table"
-            end,
-        },
-    }
-
-    function KairoHealthCheck()
-        local out, ok, bad, warnN = {}, 0, 0, 0
-        local function add(l)
-            out[#out + 1] = l
-        end
-        local function okL(t)
-            ok = ok + 1
-            add("  [OK]   " .. t)
-        end
-        local function badL(t)
-            bad = bad + 1
-            add("  [LỖI]  " .. t)
-        end
-        local function warnL(t)
-            warnN = warnN + 1
-            add("  [CHÚ Ý] " .. t)
-        end
-        add("===== KAIRO HUB - KIỂM TRA TOÀN BỘ =====")
-        add(
-            "Thời gian: "
-                .. os.date("%Y-%m-%d %H:%M:%S")
-                .. " | PlaceId: "
-                .. tostring(game.PlaceId)
-                .. " | Bản game: "
-                .. tostring(game.PlaceVersion)
-        )
-        local exe = "?"
-        pcall(function()
-            exe = identifyexecutor()
-        end)
-        add("Executor: " .. tostring(exe) .. " | Ngôn ngữ game: " .. tostring(LP.LocaleId))
-
-        add("")
-        add("1) SCRIPT ĐÃ TẢI ĐỦ CHƯA")
-        if getgenv().__BF_LOADED then
-            okL("Script chạy tới dòng cuối")
-        else
-            badL("Script CHƯA chạy tới dòng cuối (bị dừng giữa chừng hoặc còn đang tải)")
-        end
-        local have = {}
-        for _, n in ipairs(_mM.GetTabNames and _mM.GetTabNames() or {}) do
-            have[n] = true
-        end
-        for _, p in ipairs(EXPECTED_PAGES) do
-            if have[p] then
-                okL("Tab " .. p)
-            else
-                badL("Thiếu tab " .. p .. " (code dựng tab này bị lỗi)")
-            end
-        end
-
-        add("")
-        add("2) HÀM CỦA EXECUTOR")
-        for _, f in ipairs(EXEC_FUNCS) do
-            local fn = getfenv()[f] or getgenv()[f]
-            if type(fn) == "function" then
-                okL(f)
-            else
-                warnL(
-                    f .. " không có (chức năng dùng hàm này sẽ chạy cách dự phòng hoặc không chạy)"
-                )
-            end
-        end
-
-        add("")
-        add("3) ĐỐI TƯỢNG TRONG GAME (game cập nhật hay đổi chỗ này)")
-        for _, g in ipairs(GAME_PATHS) do
-            local s, v = pcall(g[2])
-            if s and v then
-                okL(g[1])
-            else
-                badL(g[1] .. " KHÔNG TÌM THẤY")
-            end
-        end
-
-        add("")
-        add("4) HÀM CHÍNH CỦA SCRIPT")
-        for _, f in ipairs(SCRIPT_FUNCS) do
-            if type(getfenv()[f]) == "function" then
-                okL(f)
-            else
-                badL(f .. " chưa được tạo")
-            end
-        end
-
-        add("")
-        add("5) GỌI THỬ SERVER (chỉ đọc, không tốn gì)")
-        for _, t in ipairs(REMOTE_TESTS) do
-            local s, r = pcall(t[2])
-            if s and r then
-                okL(t[1])
-            elseif s then
-                warnL(t[1] .. " trả về rỗng")
-            else
-                badL(t[1] .. ": " .. tostring(r):sub(1, 120))
-            end
-        end
-
-        add("")
-        add("6) NHIỆM VỤ")
-        local sq, hq = pcall(HasQuest)
-        local sp, pt = pcall(QuestProgressText)
-        add("  Đang có nhiệm vụ: " .. tostring(sq and hq) .. " | Tiến độ: " .. tostring(sp and pt or "-"))
-        local qw = nil
-        pcall(function()
-            qw = LP.PlayerGui.HUDRoot.Root.HUD.CoreSafeArea:FindFirstChild("QuestWindow")
-        end)
-        if qw then
-            okL("Khung nhiệm vụ (QuestWindow) có mặt")
-        elseif sq and hq then
-            badL(
-                "Đang có nhiệm vụ nhưng không thấy khung QuestWindow (game có thể đã đổi giao diện)"
-            )
-        else
-            add(
-                "  [INFO] Chưa nhận nhiệm vụ nên khung QuestWindow chưa xuất hiện, nhận nhiệm vụ rồi kiểm tra lại để chắc chắn"
-            )
-        end
-
-        add("")
-        add("7) CÔNG TẮC")
-        local on = {}
-        for _, t in ipairs(_mM.ToggleRegistry or {}) do
-            local s, v = pcall(t.get)
-            if s and v then
-                table.insert(on, t.title)
-            end
-        end
-        add("  Tổng: " .. #(_mM.ToggleRegistry or {}) .. " | Đang bật: " .. #on)
-        if #on > 0 then
-            add("  Đang bật: " .. table.concat(on, ", "))
-        end
-        local cbErr = 0
-        for title, e in pairs(_mM.CallbackErrors or {}) do
-            cbErr = cbErr + 1
-            badL("Công tắc/nút '" .. title .. "' báo lỗi lúc " .. e.at .. ": " .. e.err:sub(1, 160))
-        end
-        if cbErr == 0 then
-            okL("Không công tắc/nút nào báo lỗi")
-        end
-
-        add("")
-        add("8) LỖI SCRIPT ĐÃ GẶP TỪ LÚC CHẠY")
-        local log = KairoErrorLog or { list = {}, total = 0 }
-        local list = {}
-        for _, e in ipairs(log.list) do
-            table.insert(list, e)
-        end
-        table.sort(list, function(a, b)
-            return a.count > b.count
-        end)
-        if #list == 0 then
-            okL("Chưa ghi nhận lỗi nào")
-        else
-            add("  Tổng " .. log.total .. " lần, " .. #list .. " loại lỗi khác nhau (xếp theo số lần):")
-            for i = 1, math.min(15, #list) do
-                local e = list[i]
-                add(("  %d) x%d [%s, %s→%s] %s"):format(i, e.count, e.source, e.first, e.last or e.first, e.msg))
-            end
-            if #list >= 1 then
-                warnN = warnN + 1
-            end
-        end
-
-        add("")
-        add("9) HIỆU NĂNG")
-        local ping = 0
-        pcall(function()
-            ping = math.floor(LP:GetNetworkPing() * 2000)
-        end)
-        local mem = 0
-        pcall(function()
-            mem = math.floor(game:GetService("Stats"):GetTotalMemoryUsageMb())
-        end)
-        add("  FPS: " .. tostring(_iFps or "?") .. " | Ping: " .. ping .. "ms | RAM: " .. mem .. "MB")
-
-        add("")
-        local summary = ("KẾT QUẢ: %d OK, %d lỗi, %d chú ý"):format(ok, bad, warnN)
-        add(summary)
-        add("===== HẾT =====")
-        local txt = table.concat(out, "\n")
-        pcall(function()
-            if not isfolder(FolderName) then
-                makefolder(FolderName)
-            end
-            writefile(FolderName .. "/health_check.txt", txt)
-        end)
-        local copied = pcall(function()
-            setclipboard(txt)
-        end)
-        return txt, summary, copied, bad
-    end
-
-    local sec = SettingPage.CreateSection("Health Check")
-    local resLabel = sec.CreateLabel({
-        Title = "Checks every tab, game object, server call, toggle and every error since the script started. The full report is copied to clipboard.",
-    })
-    sec.CreateButton({ Title = "Run full check (copy report)" }, function()
-        resLabel.SetText("...")
-        local s, txt, summary, copied, bad = pcall(KairoHealthCheck)
-        if not s then
-            resLabel.SetText("Health check error: " .. tostring(txt))
-            return
-        end
-        local vi = not (_mM.GetLanguage and _mM.GetLanguage() == "en")
-        resLabel.SetText(
-            summary
-                .. (
-                    vi
-                        and (copied and "\nĐã sao chép báo cáo, dán vào chat để gửi." or "\nĐã lưu Kairo Hub/health_check.txt")
-                    or (copied and "\nReport copied to clipboard." or "\nSaved to Kairo Hub/health_check.txt")
-                )
-        )
-        _mM.CreateNoti({
-            Title = "Kairo Hub",
-            Desc = summary,
-            ShowTime = 6,
-        })
-    end)
-    sec.CreateButton({ Title = "Clear error log" }, function()
-        if KairoErrorLog then
-            KairoErrorLog.list, KairoErrorLog.map, KairoErrorLog.total = {}, {}, 0
-        end
-        if _mM.CallbackErrors then
-            for k in pairs(_mM.CallbackErrors) do
-                _mM.CallbackErrors[k] = nil
-            end
-        end
-        resLabel.SetText("OK")
-    end)
-end
-local _okHealth, _errHealth = pcall(_kairoHealth)
-if not _okHealth then
-    warn("[KairoHealth] " .. tostring(_errHealth))
-end
 _nr = SettingPage.CreateSection("Settings")
 _nr.CreateToggle({ Title = "White Screen", Desc = nil, Default = Settings["White Screen"] or false }, function(_byU)
     if not _byU then
@@ -25510,10 +24489,6 @@ if not getgenv().KairoMainLoop then
         while task.wait(0.5) do
             local _bAe, _bAf = pcall(function()
                 if Settings["Random Devil Fruit"] then
-                    if getgenv().DebugGacha then
-                        local _bAc = game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("SpinnerWindow")
-                        print("[Gacha] vòng lặp: toggle bật, SpinnerWindow =", _bAc ~= nil, _bAc and _bAc.Enabled)
-                    end
                     if
                         not game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("SpinnerWindow")
                         or not game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("SpinnerWindow").Enabled
@@ -25561,398 +24536,8 @@ if not getgenv().KairoMainLoop then
                     end
                 end
             end)
-            if _bAf then
-                print(_bAf)
-            end
         end
     end)
-end
-local _kairoScanner = function()
-    -- ===================== QUÉT DỮ LIỆU GAME (so sánh với Kairo Hub) =====================
-    local RS = game:GetService("ReplicatedStorage")
-    local HS = game:GetService("HttpService")
-    local LP = game:GetService("Players").LocalPlayer
-    local NEED_MODULES = {
-        "Quests",
-        "GuideModule",
-        "Raids",
-        "Modules.Net",
-        "Economy.ItemId",
-        "Controllers.UI.FruitShop",
-        "FishReplicated.FishingClient.Config",
-        "JobsReplicated",
-        "DialoguesList",
-        "DialogueController",
-        "Notification",
-        "Modules.HiddenAbilities.Abilities",
-    }
-    local NEED_NET = {
-        "RE/RegisterAttack",
-        "RE/RegisterHit",
-        "RE/ShootGunEvent",
-        "RE/TouchKitsuneStatue",
-        "RF/EnchantInvoke",
-        "RF/GachaNetworkRF",
-        "RF/HiddenAbilitiesRF",
-        "RF/InteractDragonQuest",
-        "RF/KitsuneStatuePray",
-        "RF/SubmarineWorkerSpeak",
-    }
-    local NEED_REMOTES = { "CommE", "CommF_", "DracoTrial", "Redeem", "SubclassNetwork", "Validator2" }
-    local NEED_MAIN = { "BottomHUDList", "Colors", "DmgCounter", "Skills", "TopHUDList", "UIController" }
-    local MAP_REFS = {
-        "Boat",
-        "CakeLoaf",
-        "CircleIsland",
-        "DarkbeardArena",
-        "Desert",
-        "DracoTrial",
-        "Dressrosa",
-        "Dungeon",
-        "FishmanTrial",
-        "FrozenHeart",
-        "Haunted",
-        "HeavenlyDimension",
-        "HellDimension",
-        "Ice",
-        "IndraIsland",
-        "Jungle",
-        "KitsuneIsland",
-        "MysticIsland",
-        "PrehistoricIsland",
-        "SkyTrial",
-        "Temple",
-        "TikiOutpost",
-        "Turtle",
-        "Waterfall",
-    }
-    local function resolve(root, path)
-        local cur = root
-        for part in string.gmatch(path, "[^%.]+") do
-            cur = cur and cur:FindFirstChild(part)
-        end
-        return cur
-    end
-    local function names(inst)
-        local r = {}
-        if inst then
-            for _, c in ipairs(inst:GetChildren()) do
-                table.insert(r, c.Name)
-            end
-        end
-        table.sort(r)
-        return r
-    end
-    local function set(list)
-        local r = {}
-        for _, v in ipairs(list) do
-            r[v] = true
-        end
-        return r
-    end
-    local function stripLv(n)
-        return (tostring(n):gsub("%s*%[?%(?Lv%.?%s*%d+%]?%)?", ""))
-    end
-    local function seaName()
-        if game.PlaceId == getgenv().CheckPlaceId then
-            return "Sea3"
-        elseif game.PlaceId == getgenv().CheckPlaceId2 then
-            return "Sea2"
-        elseif game.PlaceId == getgenv().CheckPlaceId3 then
-            return "Sea1"
-        end
-        return "Unknown"
-    end
-
-    function KairoScanGameData()
-        local out, problems, news = {}, 0, 0
-        local dump = {
-            sea = seaName(),
-            placeId = game.PlaceId,
-            placeVersion = game.PlaceVersion,
-            time = os.date("%Y-%m-%d %H:%M:%S"),
-        }
-        local function add(l)
-            out[#out + 1] = l
-        end
-        local function bad(l)
-            problems = problems + 1
-            add("  [THIẾU] " .. l)
-        end
-        local function new(l)
-            news = news + 1
-            add("  [MỚI]   " .. l)
-        end
-        add("===== KAIRO HUB - QUÉT DỮ LIỆU GAME =====")
-        add(
-            ("%s | %s | PlaceId %s | bản game %s"):format(
-                dump.time,
-                dump.sea,
-                tostring(game.PlaceId),
-                tostring(game.PlaceVersion)
-            )
-        )
-
-        -- 1. module
-        add("")
-        add("1) MODULE CỦA GAME SCRIPT ĐANG DÙNG")
-        local okN = 0
-        for _, p in ipairs(NEED_MODULES) do
-            if resolve(RS, p) then
-                okN = okN + 1
-            else
-                bad("ReplicatedStorage." .. p)
-            end
-        end
-        add("  Có " .. okN .. "/" .. #NEED_MODULES)
-
-        -- 2. remote
-        add("")
-        add("2) REMOTE")
-        local netNames = names(resolve(RS, "Modules.Net"))
-        dump.net = netNames
-        local netSet, needNet = set(netNames), set(NEED_NET)
-        for _, n in ipairs(NEED_NET) do
-            if not netSet[n] then
-                bad("Net " .. n)
-            end
-        end
-        local remNames = names(RS:FindFirstChild("Remotes"))
-        dump.remotes = remNames
-        local remSet = set(remNames)
-        for _, n in ipairs(NEED_REMOTES) do
-            if not remSet[n] then
-                bad("Remotes." .. n)
-            end
-        end
-        local unknownNet = {}
-        for _, n in ipairs(netNames) do
-            if not needNet[n] then
-                table.insert(unknownNet, n)
-            end
-        end
-        add(
-            "  Net có "
-                .. #netNames
-                .. " remote, script dùng "
-                .. #NEED_NET
-                .. ". Remote khác (gợi ý tính năng game mới):"
-        )
-        add("    " .. table.concat(unknownNet, ", "):sub(1, 1500))
-
-        -- 3. giao diện
-        add("")
-        add("3) GIAO DIỆN GAME")
-        local main = LP.PlayerGui:FindFirstChild("Main")
-        dump.mainGui = names(main)
-        dump.playerGui = names(LP.PlayerGui)
-        if not main then
-            bad("PlayerGui.Main")
-        else
-            for _, n in ipairs(NEED_MAIN) do
-                if not main:FindFirstChild(n) then
-                    bad("PlayerGui.Main." .. n)
-                end
-            end
-        end
-        for _, g in ipairs({
-            { "DangerLevel", "mức nguy hiểm biển (chỉ có khi ra biển)" },
-            { "DialogueGui", "hội thoại NPC" },
-            { "Craft", "chế tạo" },
-            { "TitlesMenu", "danh hiệu" },
-        }) do
-            add(
-                "  [INFO] " .. g[1] .. " (" .. g[2] .. "): " .. (KairoFindGui(g[1]) and "tìm thấy" or "chưa thấy")
-            )
-        end
-        if not resolve(LP.PlayerGui, "HUDRoot.Root.HUD.CoreSafeArea") then
-            bad("PlayerGui.HUDRoot.Root.HUD.CoreSafeArea (giao diện HUD mới)")
-        end
-
-        -- 4. dữ liệu nhiệm vụ & tên quái
-        add("")
-        add("4) NHIỆM VỤ & TÊN QUÁI")
-        local questMobs, questDump = {}, {}
-        local okQ = pcall(function()
-            for qName, list in pairs(_HU) do
-                questDump[qName] = {}
-                for idx, q in pairs(list) do
-                    local mob, cnt = next(q.Task or {})
-                    if mob then
-                        questMobs[mob] = qName
-                    end
-                    table.insert(
-                        questDump[qName],
-                        { id = idx, level = q.LevelReq, mob = mob, count = cnt, name = q.Name }
-                    )
-                end
-            end
-        end)
-        dump.quests = questDump
-        if not okQ then
-            bad("Không đọc được module Quests")
-        end
-        local mobLists = {
-            ["Farm Katakuri"] = _HQ,
-            ["Dough King (quái sô-cô-la)"] = _HR,
-            ["Farm xương"] = _HS,
-            ["Farm Tyrant"] = _HT,
-        }
-        for k, v in pairs(NameMaterials or {}) do
-            mobLists["Nguyên liệu " .. k] = v
-        end
-        local missingMob = 0
-        for label, list in pairs(mobLists) do
-            for _, mob in ipairs(list or {}) do
-                if not questMobs[mob] then
-                    missingMob = missingMob + 1
-                    add(
-                        ("  [CHÚ Ý] '%s' (%s) không có trong dữ liệu nhiệm vụ (có thể là boss, hoặc tên đã đổi)"):format(
-                            mob,
-                            label
-                        )
-                    )
-                end
-            end
-        end
-        if missingMob == 0 then
-            add("  [OK] Mọi tên quái script dùng đều có trong dữ liệu nhiệm vụ của game")
-        end
-
-        -- 5. quái đang có ở Sea này
-        add("")
-        add("5) QUÁI CỦA SEA NÀY (" .. dump.sea .. ")")
-        local spawnNames, seen = {}, {}
-        pcall(function()
-            for _, p in ipairs(workspace._WorldOrigin.EnemySpawns:GetChildren()) do
-                local n = stripLv(p.Name)
-                if not seen[n] then
-                    seen[n] = true
-                    table.insert(spawnNames, n)
-                end
-            end
-        end)
-        table.sort(spawnNames)
-        dump.enemySpawns = spawnNames
-        local notInQuest = {}
-        for _, n in ipairs(spawnNames) do
-            if not questMobs[n] then
-                table.insert(notInQuest, n)
-            end
-        end
-        add(
-            "  "
-                .. #spawnNames
-                .. " loại quái có điểm spawn. Không thuộc nhiệm vụ nào (boss/quái sự kiện/mới):"
-        )
-        if #notInQuest > 0 then
-            new(table.concat(notInQuest, ", "):sub(1, 1200))
-        end
-
-        -- 6. đảo & tọa độ dịch chuyển
-        add("")
-        add("6) ĐẢO & TỌA ĐỘ DỊCH CHUYỂN")
-        local locs = {}
-        pcall(function()
-            for _, l in ipairs(workspace._WorldOrigin.Locations:GetChildren()) do
-                local pos = l:IsA("BasePart") and l.Position or (l:IsA("Model") and l:GetPivot().Position)
-                if pos then
-                    locs[l.Name] = pos
-                end
-            end
-        end)
-        dump.locations = {}
-        for n, p in pairs(locs) do
-            dump.locations[n] = { math.floor(p.X), math.floor(p.Y), math.floor(p.Z) }
-        end
-        local checked, far = 0, 0
-        for name, cf in pairs(_uc or {}) do
-            local lp = locs[name]
-            if lp then
-                checked = checked + 1
-                local d = (cf.Position - lp).Magnitude
-                if d > 1500 then
-                    far = far + 1
-                    add(
-                        ("  [CHÚ Ý] Đảo '%s': tọa độ trong script lệch %d so với game"):format(
-                            name,
-                            math.floor(d)
-                        )
-                    )
-                end
-            end
-        end
-        add(("  Đã so %d đảo trùng tên, %d đảo lệch xa"):format(checked, far))
-        local mapNames = names(workspace:FindFirstChild("Map"))
-        dump.map = mapNames
-        local mapSet = set(mapNames)
-        local mapHave = {}
-        for _, n in ipairs(MAP_REFS) do
-            if mapSet[n] then
-                table.insert(mapHave, n)
-            end
-        end
-        add("  Khu vực script dùng có ở Sea này: " .. table.concat(mapHave, ", "))
-
-        -- 7. NPC
-        local npcs = {}
-        pcall(function()
-            for _, n in ipairs(names(workspace:FindFirstChild("NPCs"))) do
-                npcs[n] = true
-            end
-            for _, n in ipairs(names(RS:FindFirstChild("NPCs"))) do
-                npcs[n] = true
-            end
-        end)
-        dump.npcs = {}
-        for n in pairs(npcs) do
-            table.insert(dump.npcs, n)
-        end
-        table.sort(dump.npcs)
-        add("")
-        add("7) NPC: " .. #dump.npcs .. " NPC (danh sách đầy đủ trong file)")
-
-        add("")
-        local summary = ("KẾT QUẢ: %d chỗ thiếu, %d mục mới/khác"):format(problems, news)
-        add(summary)
-        add("File dữ liệu đầy đủ: " .. FolderName .. "/game_data_" .. dump.sea .. ".json")
-        add("===== HẾT =====")
-        local txt = table.concat(out, "\n")
-        pcall(function()
-            if not isfolder(FolderName) then
-                makefolder(FolderName)
-            end
-            writefile(FolderName .. "/game_data_" .. dump.sea .. ".json", HS:JSONEncode(dump))
-            writefile(FolderName .. "/game_data_" .. dump.sea .. "_report.txt", txt)
-        end)
-        local copied = pcall(function()
-            setclipboard(txt)
-        end)
-        return txt, summary, copied
-    end
-
-    local sec = SettingPage.CreateSection("Game Data Scanner")
-    local lbl = sec.CreateLabel({
-        Title = "Reads the latest game data (remotes, quests, mobs, islands, NPCs) and compares it with what Kairo Hub uses. Run once in each Sea after a game update.",
-    })
-    sec.CreateButton({ Title = "Scan game data (copy report)" }, function()
-        lbl.SetText("...")
-        local ok, txt, summary, copied = pcall(KairoScanGameData)
-        if not ok then
-            lbl.SetText("Scanner error: " .. tostring(txt))
-            return
-        end
-        local vi = not (_mM.GetLanguage and _mM.GetLanguage() == "en")
-        lbl.SetText(
-            summary
-                .. (vi and (copied and "\nĐã sao chép báo cáo." or "") or (copied and "\nReport copied." or ""))
-        )
-        _mM.CreateNoti({ Title = "Kairo Hub", Desc = summary, ShowTime = 6 })
-    end)
-end
-local _okScan, _errScan = pcall(_kairoScanner)
-if not _okScan then
-    warn("[KairoScanner] " .. tostring(_errScan))
 end
 do
     -- [Kairo] BỐ CỤC MỚI: gom chức năng theo việc cần làm, công tắc chính đứng đầu mỗi mục,
@@ -26432,10 +25017,6 @@ do
         M("Status And Server", "Server", "Status And Server", 3)
         M("Status And Server", "Kairo Hub Status UI", "Status And Server", 4)
         M("Setting", "Settings", "Setting", 2)
-        M("Setting", "Health Check", "Setting", 3)
-        M("Setting", "Game Data Scanner", "Setting", 4)
-        M("Setting", "Debug Tools", "Setting", 5)
-        M(NF, "Remote Probe", "Setting", 6)
 
         -- chức năng không được nhắc tới trong mục đã sắp xếp: đứng ngay trước chức năng đi sau nó lúc đầu
         -- (vd dòng hiện toạ độ câu cá đứng ngay trên nút "Lưu vị trí câu cá")
@@ -26607,7 +25188,6 @@ local _kairoQuickStart = function()
     tips.CreateLabel({
         Title = "Tap a section title to collapse it. The number next to a tab = features turned on there.",
     })
-    tips.CreateLabel({ Title = "Something wrong? Setting tab → Health Check → copy the report and send it." })
 
     QS.Select()
 end
