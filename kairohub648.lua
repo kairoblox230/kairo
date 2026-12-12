@@ -7573,8 +7573,13 @@ local function _Dy(_Dz, _DA, _DB)
         local _DK = _DJ and _DJ:FindFirstChild(_DH)
         if _DK and _DC:FindFirstChildOfClass("Humanoid") then
             _DC.Humanoid:EquipTool(_DK)
-            task.wait(0.05)
-            _DI = _DC:FindFirstChild(_DH)
+            for _ = 1, 6 do
+                task.wait(0.05)
+                _DI = _DC:FindFirstChild(_DH)
+                if _DI then
+                    break
+                end
+            end
         end
     end
     if not _DI then
@@ -7673,9 +7678,10 @@ getgenv().ClickM1 = function(_DZ, _Ea)
     end
     if Settings["Select Weapon"] == "Blox Fruit" then
         equiptool(NameWeapon("Blox Fruit"))
-        if getgenv().UseFruitM1(_DZ) then
-            return
-        end
+        -- trái có đòn M1 riêng (LeftClickRemote) và trái đánh theo kiểu cận chiến (RegisterHit): gửi cả hai
+        pcall(getgenv().UseFruitM1, _DZ)
+        pcall(AttackFunction, 60)
+        return
     end
     AttackFunction(_Ea and 80 or 30)
 end
@@ -7684,9 +7690,9 @@ getgenv().ClickM1Dungeon = function(_Ed, _Ee)
         return
     end
     if Settings["Select Weapon Dungeon"] == "Blox Fruit" then
-        if getgenv().UseFruitM1(_Ed) then
-            return
-        end
+        pcall(getgenv().UseFruitM1, _Ed)
+        pcall(AttackFunction, 60)
+        return
     end
     AttackFunction(_Ee and 80 or 30)
 end
@@ -7695,9 +7701,9 @@ getgenv().ClickM1Volcano = function(_Ef, _Eg)
         return
     end
     if Settings["Select Weapon Kill Golem"] and Settings["Select Weapon Kill Golem"] == "Blox Fruit" then
-        if getgenv().UseFruitM1(_Ef) then
-            return
-        end
+        pcall(getgenv().UseFruitM1, _Ef)
+        pcall(AttackFunction, 60)
+        return
     end
     AttackFunction(_Eg and 80 or 30)
 end
@@ -8157,6 +8163,7 @@ SettingFarmMainSection.CreateToggle(
                                 return
                             end
                             getgenv().UseFruitM1(_GB[1][1])
+                            getgenv().AttackFunctionnhungSuperTrial()
                         else
                             getgenv().AttackFunctionnhungSuperTrial()
                         end
