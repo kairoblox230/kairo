@@ -26767,6 +26767,66 @@ local _kairoSecrets = function()
             c.note = vi() and "nói chuyện Parlus" or "talking to Parlus"
             c.startTries = (c.startTries or 0) + 1
             local model, ppos = findNpc("Parlus")
+            -- Parlus không nằm trong NPCs: tìm mọi nơi trong workspace / ReplicatedStorage, theo tên model hoặc nút nói chuyện
+            if not model then
+                pcall(function()
+                    for _, root in ipairs({ workspace, RS }) do
+                        for _, d in ipairs(root:GetDescendants()) do
+                            if d:IsA("Model") and d.Name == "Parlus" then
+                                model = d
+                                break
+                            elseif d:IsA("ProximityPrompt") and tostring(d.ObjectText):find("Parlus") then
+                                model = d:FindFirstAncestorOfClass("Model") or model
+                                break
+                            end
+                        end
+                        if model then
+                            break
+                        end
+                    end
+                end)
+                if model then
+                    pcall(function()
+                        ppos = model:GetPivot().Position
+                    end)
+                end
+            end
+            if model and model:IsDescendantOf(workspace) and ppos then
+                HS.parlusPos = ppos
+            end
+            ppos = ppos or HS.parlusPos
+            -- vẫn không biết Parlus ở đâu: bay tới cột cờ (Parlus đứng quanh pháo đài) cho game nạp khu đó,
+            -- ghi lại các nhân vật quanh đó 1 lần để biết tên/vị trí thật
+            if not ppos then
+                local pole = su and typeof(su[1]) == "CFrame" and su[1].Position
+                if pole then
+                    c.note = vi() and "tìm Parlus quanh pháo đài" or "looking for Parlus"
+                    pcall(function()
+                        LP:RequestStreamAroundAsync(pole, 3)
+                    end)
+                    flyTo(pole + Vector3.new(0, 25, 0), 25)
+                    if not c.parlusScan then
+                        c.parlusScan = true
+                        local seen = {}
+                        pcall(function()
+                            for _, d in ipairs(workspace:GetDescendants()) do
+                                if #seen >= 15 then
+                                    break
+                                end
+                                if d:IsA("Humanoid") and d.Parent and d.Parent ~= LP.Character and not game:GetService("Players"):GetPlayerFromCharacter(d.Parent) then
+                                    local pp = d.Parent:GetPivot().Position
+                                    if (pp - pole).Magnitude < 400 then
+                                        seen[#seen + 1] = ("%s(%d,%d,%d)"):format(d.Parent:GetFullName(), pp.X, pp.Y, pp.Z)
+                                    end
+                                elseif d:IsA("ProximityPrompt") and d.Parent and d.Parent:IsA("BasePart") and (d.Parent.Position - pole).Magnitude < 400 then
+                                    seen[#seen + 1] = ("nút %s[%s/%s]"):format(d.Parent:GetFullName(), d.ActionText, d.ObjectText)
+                                end
+                            end
+                        end)
+                        rlog("  Fortress Flagpole: quanh cột cờ có: " .. (#seen > 0 and table.concat(seen, " | ") or "không có ai"))
+                    end
+                end
+            end
             local me = hrp()
             local dist = (me and ppos) and (me.Position - ppos).Magnitude or -1
             if c.startTries == 1 or c.startTries % 4 == 0 then
@@ -26797,7 +26857,8 @@ local _kairoSecrets = function()
                 end
             end
             local OD = getgenv().KairoOpenNpcDialogue
-            local opened = OD and OD(c, "Parlus")
+            local me2 = hrp()
+            local opened = OD and model and ppos and me2 and (me2.Position - ppos).Magnitude < 25 and OD(c, "Parlus")
             local picked
             if opened then
                 task.wait(1)
@@ -28486,10 +28547,6 @@ local _kairoSecrets = function()
             end
             rlog(("  Electric: trạng thái học Electro -> %s %s %s"):format(tostring(okQ), desc, tostring(st2)))
         end
-        local beli = 0
-        pcall(function()
-            beli = LP.Data.Beli.Value
-        end)
         local haveBolt = false
         pcall(function()
             for _, it in KairoGetInventory() do
@@ -28498,72 +28555,6 @@ local _kairoSecrets = function()
                 end
             end
         end)
-        -- script khác làm xong mà không cần 500.000 Beli: thử nộp Tia Sét cho thầy trước khi bỏ qua
-        if haveBolt and beli < 500000 and not c.triedNoMoney then
-            c.triedNoMoney = true
-            c.note = vi() and "thử nộp Tia Sét cho thầy (không học)" or "handing in the bolt without buying"
-            local npc
-            pcall(function()
-                npc = DetectNpc("Mad Scientist")
-            end)
-            if npc then
-                flyTo(npc:GetPivot().Position + Vector3.new(0, 2, 4), 30)
-            end
-            pcall(function()
-                RS.Remotes.CommF_:InvokeServer("LoadItem", "Lightning Bolt")
-            end)
-            task.wait(0.5)
-            local okA, rA = pcall(function()
-                return RS.Modules.Net["RF/BonusMomentsGuide"]:InvokeServer("InteractQuestGiver", "SkyElectroTeacher")
-            end)
-            local okB, rB = pcall(function()
-                return RS.Remotes.CommF_:InvokeServer("ElectroQuestState")
-            end)
-            rlog(("  Electric: thử nộp Tia Sét không cần học -> nói chuyện=%s %s | trạng thái=%s %s"):format(
-                tostring(okA), tostring(rA), tostring(okB), tostring(rB)))
-            task.wait(3)
-            return true
-        end
-        if haveBolt and beli < 500000 then
-            if not c.loggedMoney then
-                c.loggedMoney = true
-                rlog(("  Electric: đã có Lightning Bolt nhưng chỉ có %d Beli, cần 500.000 để thầy dạy -> bỏ qua"):format(beli))
-            end
-            c.note = vi() and "cần 500.000 Beli để học Electro" or "need 500,000 Beli for Electro"
-            skipNow = true
-            getgenv().KairoElectricNeedMoney = true
-            pcall(function()
-                writefile("Kairo Hub/electric_needmoney2.txt", "1")
-            end)
-            return false
-        end
-        if beli >= 500000 then
-            getgenv().KairoElectricNeedMoney = nil
-            pcall(function()
-                delfile("Kairo Hub/electric_needmoney2.txt")
-            end)
-        end
-        if haveBolt and beli >= 500000 and not c.bought then
-            c.note = vi() and "học Electro với thầy" or "learning Electro from the teacher"
-            local npc
-            pcall(function()
-                npc = DetectNpc("Mad Scientist")
-            end)
-            if npc then
-                flyTo(npc:GetPivot().Position + Vector3.new(0, 2, 4), 30)
-            end
-            local okB, rB = pcall(function()
-                return RS.Remotes.CommF_:InvokeServer("BuyElectro")
-            end)
-            rlog(("  Electric: học Electro (BuyElectro) -> %s %s"):format(tostring(okB), tostring(rB)))
-            local ok2, r2 = pcall(function()
-                return RS.Modules.Net["RF/BonusMomentsGuide"]:InvokeServer("InteractQuestGiver", "SkyElectroTeacher")
-            end)
-            rlog(("  Electric: báo thầy sau khi học -> %s %s"):format(tostring(ok2), tostring(r2)))
-            c.bought = true
-            task.wait(3)
-            return true
-        end
         -- "chỉ dạy người cầm được một mảnh trời": đánh mây tích điện -> mây vỡ thành mảnh -> nhặt mảnh -> mang về thầy (Mad Scientist)
         local function heldPiece()
             local found
@@ -28626,6 +28617,93 @@ local _kairoSecrets = function()
                 rlog("  Electric: không thấy vật phẩm mới; kho đồ: " .. table.concat(all, ", "))
             end
         end
+        -- cách làm đúng (video hướng dẫn): nói chuyện Mad Scientist -> "I'll get you one" (nhận việc)
+        -- -> đánh đám mây đen trên đảo trời, nhặt Lightning Bolt -> về nói chuyện -> "Hand it over". KHÔNG cần học Electro.
+        local function scientistTalk(want, tag)
+            local npc
+            pcall(function()
+                npc = DetectNpc("Mad Scientist")
+            end)
+            if not npc then
+                local m = findNpc("Mad Scientist")
+                npc = m
+            end
+            if npc then
+                local r = npc:FindFirstChild("HumanoidRootPart") or npc.PrimaryPart
+                local stand = r and CFrame.new((r.CFrame * CFrame.new(0, 0, -4)).Position, r.Position) or CFrame.new(npc:GetPivot().Position + Vector3.new(0, 2, 4))
+                flyTo(stand.Position, 30)
+                for _ = 1, 8 do
+                    toTarget(stand)
+                    task.wait(0.1)
+                end
+            end
+            local OD = getgenv().KairoOpenNpcDialogue
+            local P = getgenv().KairoPressDialogueOption
+            local opened = OD and OD(c, "Mad Scientist")
+            local got, done = {}, false
+            if opened then
+                for _ = 1, 10 do
+                    local words = { "nóichuyện", "talk" }
+                    for _, w in ipairs(want) do
+                        words[#words + 1] = w
+                    end
+                    local pk = P and P(words, { "walkaway", "bỏqua", "rờiđi", "leave", "buy", "mua", "học", "learn" })
+                    if pk then
+                        got[#got + 1] = pk
+                        local l = tostring(pk):lower():gsub("%s+", "")
+                        for _, w in ipairs(want) do
+                            if l:find(w, 1, true) then
+                                done = true
+                            end
+                        end
+                        if done then
+                            break
+                        end
+                        task.wait(1.2)
+                    else
+                        task.wait(0.6)
+                    end
+                end
+                local DT = getgenv().KairoDialogueText
+                local said = DT and DT() or ""
+                rlog(("  Electric: %s - Mad Scientist nói: %s"):format(tag, said:sub(1, 160)))
+            end
+            rlog(("  Electric: %s - mở hội thoại=%s, đã chọn: %s -> %s"):format(tag, tostring(opened),
+                #got > 0 and table.concat(got, " > ") or "không có", done and "XONG" or "chưa thấy lựa chọn"))
+            task.wait(1.5)
+            pcall(function()
+                require(RS.DialogueController).close()
+            end)
+            return done
+        end
+        if not c.accepted then
+            c.accepted = true
+            -- nhận việc trước (kể cả khi đã có sẵn Lightning Bolt trong kho), rồi mới nộp
+            c.note = vi() and "nhận việc từ Mad Scientist" or "accepting from Mad Scientist"
+            scientistTalk({ "i'llgetyouone", "getyouone", "tôisẽlấy", "đểtôi" }, "nhận việc")
+            return true
+        end
+        local caught = haveBolt or heldPiece() or getgenv().KairoElectricCaught
+        if caught then
+            c.note = vi() and "mang Lightning Bolt về cho Mad Scientist" or "handing the Lightning Bolt to Mad Scientist"
+            pcall(function()
+                RS.Remotes.CommF_:InvokeServer("LoadItem", "Lightning Bolt")
+            end)
+            local ok = scientistTalk({ "handitover", "handit", "đưachoông", "giaonộp", "đưađây" }, "nộp Tia Sét")
+            if not ok then
+                pcall(function()
+                    RS.Modules.Net["RF/BonusMomentsGuide"]:InvokeServer("InteractQuestGiver", "SkyElectroTeacher")
+                end)
+            end
+            c.handTries = (c.handTries or 0) + 1
+            if c.handTries >= 4 then
+                getgenv().KairoSkipReason = vi() and "Mad Scientist chưa nhận Lightning Bolt (đã thử 4 lần)" or "Mad Scientist did not take the bolt"
+                skipNow = true
+                return false
+            end
+            task.wait(2)
+            return true
+        end
         local piece = heldPiece() or (getgenv().KairoElectricCaught and { Name = "Tia Sét" }) or nil
         if piece then
             if not c.loggedPiece then
@@ -28678,6 +28756,17 @@ local _kairoSecrets = function()
                         require(RS.DialogueController).close()
                     end)
                     c.tries = (c.tries or 0) + 1
+                    c.totalTries = (c.totalTries or 0) + 1
+                    if c.totalTries >= 9 then
+                        -- đã mang Tia Sét về 3 vòng mà thầy vẫn không nhận: dừng, không đánh mây mãi
+                        local okS, rS = pcall(function()
+                            return RS.Remotes.CommF_:InvokeServer("ElectroQuestState")
+                        end)
+                        rlog(("  Electric: thầy không nhận sau 3 vòng (trạng thái %s %s) -> tạm bỏ qua"):format(tostring(okS), tostring(rS)))
+                        getgenv().KairoSkipReason = vi() and "Mad Scientist không nhận Tia Sét sau 3 vòng" or "Mad Scientist refused the bolt 3 times"
+                        skipNow = true
+                        return false
+                    end
                     if c.tries >= 3 then
                         -- thầy không nhận: có thể "dòng điện" đã tắt -> bắt tia sét mới rồi mang về ngay
                         rlog("  Electric: thầy chưa nhận sau 3 lần, bắt tia sét mới rồi mang về ngay")
@@ -32344,10 +32433,11 @@ local _kairoSecrets = function()
                 local cfg = SECRETS[name] or { island = isl }
                 local blocked = false
                 if name == "Electric Fighting Teacher" and getgenv().KairoElectricNeedMoney == nil then
+                    -- không cần học Electro (500.000 Beli): bỏ cờ "thiếu tiền" cũ
+                    getgenv().KairoElectricNeedMoney = false
                     pcall(function()
-                        -- tên file mới: bản này thử nộp không cần học một lần trước khi chặn theo tiền
                         if isfile("Kairo Hub/electric_needmoney2.txt") then
-                            getgenv().KairoElectricNeedMoney = true
+                            delfile("Kairo Hub/electric_needmoney2.txt")
                         end
                     end)
                 end
