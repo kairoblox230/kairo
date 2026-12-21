@@ -26765,7 +26765,72 @@ local _kairoSecrets = function()
         local rope = evArgs(name, "RopeTaken") or (su and su[4] == true)
         if not started then
             c.note = vi() and "nói chuyện Parlus" or "talking to Parlus"
-            return talkAndFire(c, "Parlus", name, "Start")
+            c.startTries = (c.startTries or 0) + 1
+            local model, ppos = findNpc("Parlus")
+            local me = hrp()
+            local dist = (me and ppos) and (me.Position - ppos).Magnitude or -1
+            if c.startTries == 1 or c.startTries % 4 == 0 then
+                rlog(("  Fortress Flagpole: Parlus %s, vị trí %s, mình cách %.0fm (lần %d)"):format(
+                    model and ("đã nạp: " .. model:GetFullName()) or "chưa nạp",
+                    ppos and ("(%d,%d,%d)"):format(ppos.X, ppos.Y, ppos.Z) or "không rõ", dist, c.startTries))
+            end
+            if c.startTries <= 2 then
+                return talkAndFire(c, "Parlus", name, "Start")
+            end
+            -- server bỏ qua lệnh Start khi không thật sự nói chuyện: đứng ngay trước mặt Parlus, mở hội thoại như người chơi
+            local stand
+            pcall(function()
+                local r = model and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart)
+                if r then
+                    stand = r.CFrame * CFrame.new(0, 0, -4)
+                    stand = CFrame.new(stand.Position, r.Position)
+                end
+            end)
+            if not stand and ppos then
+                stand = CFrame.new(ppos + Vector3.new(0, 2, 4), ppos)
+            end
+            if stand then
+                flyTo(stand.Position, 25)
+                for _ = 1, 10 do
+                    toTarget(stand)
+                    task.wait(0.1)
+                end
+            end
+            local OD = getgenv().KairoOpenNpcDialogue
+            local opened = OD and OD(c, "Parlus")
+            local picked
+            if opened then
+                task.wait(1)
+                local P = getgenv().KairoPressDialogueOption
+                for _ = 1, 4 do
+                    picked = P and P({ "flag", "cờ", "rope", "dây", "help", "giúp", "yes", "có", "sure", "ok", "what", "gì" },
+                        { "shop", "mua", "buy", "bye", "leave", "rời", "nevermind", "không", "cửa hàng" })
+                    if picked then
+                        break
+                    end
+                    task.wait(0.6)
+                end
+                local DT = getgenv().KairoDialogueText
+                local said = DT and DT() or ""
+                if said ~= c.parlusSaid then
+                    c.parlusSaid = said
+                    rlog("  Fortress Flagpole: Parlus nói: " .. said:sub(1, 200))
+                end
+            end
+            local lm = loadedMoment(name)
+            if lm then
+                pcall(function()
+                    lm:FireServer("Start")
+                end)
+            end
+            rlog(("  Fortress Flagpole: mở hội thoại Parlus=%s, chọn=%s, gửi Start (lần %d)"):format(tostring(opened), tostring(picked), c.startTries))
+            task.wait(2)
+            if c.startTries >= 10 and not evArgs(name, "Started") then
+                getgenv().KairoSkipReason = vi() and "Parlus không cho bắt đầu kéo cờ (có thể đang có sự kiện ở Pháo đài) - thử lại sau"
+                    or "Parlus won't start the flag quest - retry later"
+                skipNow = true
+            end
+            return true
         end
         if not rope then
             local st = evArgs(name, "Started")
