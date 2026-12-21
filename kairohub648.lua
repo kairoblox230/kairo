@@ -592,20 +592,39 @@ until game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main (min
     or (game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main"))
 local _bM = game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main (minimal)")
     or (game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("Main"))
-repeat
-    wait()
-until _bM:FindFirstChild("ChooseTeam")
-repeat
-    task.wait()
+-- tự chọn phe khi vào server (kể cả sau khi đổi server lúc treo): gửi thẳng lệnh chọn phe cho server,
+-- không phụ thuộc bấm nút trên màn hình chọn phe (lúc mới vào nút có thể chưa hiện / bị màn hình tải che)
+do
+    local _kLP = game:GetService("Players").LocalPlayer
+    local _kWant = (Settings["Select Team"] == "Pirate") and "Pirates" or "Marines"
+    local function _kHasTeam()
+        local t = _kLP.Team
+        return t ~= nil and (t.Name == "Pirates" or t.Name == "Marines")
+    end
+    local _kT0 = os.clock()
+    while not _kHasTeam() and os.clock() - _kT0 < 90 do
+        pcall(function()
+            game:GetService("ReplicatedStorage"):WaitForChild("Remotes", 5):WaitForChild("CommF_", 5):InvokeServer("SetTeam", _kWant)
+        end)
+        task.wait(0.5)
+        if not _kHasTeam() then
+            pcall(function()
+                local _bN = _bM:FindFirstChild("ChooseTeam")
+                if _bN and _bN.Visible then
+                    FireButton(_bN.Container[_kWant].Frame.TextButton)
+                end
+            end)
+            task.wait(1)
+        end
+    end
+    -- đã có phe mà màn hình chọn phe vẫn còn: ẩn đi
     pcall(function()
         local _bN = _bM:FindFirstChild("ChooseTeam")
-        if _bN then
-            local _bO = Settings["Select Team"] == "Pirate"
-            FireButton(_bN.Container[_bO and "Pirates" or "Marines"].Frame.TextButton)
-            wait(1)
+        if _bN and _bN.Visible and _kHasTeam() then
+            _bN.Visible = false
         end
     end)
-until not _bM.Parent or not _bM:FindFirstChild("ChooseTeam") or not _bM.ChooseTeam.Visible
+end
 pcall(function()
     game:GetService("GuiService").SelectedObject = nil
 end)
@@ -712,6 +731,23 @@ local _mM = (function()
         ["Quick Start"] = "Bắt đầu nhanh",
         ["Teleport"] = "Dịch chuyển",
         ["Boss"] = "Săn Boss",
+        ["Island Secrets"] = "Bí mật đảo",
+        ["Secret Progress"] = "Tiến độ bí mật",
+        ["Awakened Boss"] = "Boss Awakened",
+        ["Go To Secret"] = "Đi tới bí mật",
+        ["Auto Awakened Boss (Island Secrets)"] = "Tự săn boss Awakened (bí mật đảo)",
+        ["Also Hunt Completed Awakened Bosses"] = "Săn cả boss của bí mật đã xong",
+        ["Hop Servers For Bosses And Events"] = "Đổi server tìm boss và sự kiện",
+        ["Needs Sea 1. Kairo flies to the island before the boss wakes, solves its minigame, then fights it. Normal farming resumes in between."] = "Cần ở Sea 1. Kairo bay tới đảo trước giờ boss thức, giải minigame của boss rồi đánh. Xong lại farm bình thường.",
+        ["Unfinished Secret"] = "Bí mật chưa xong",
+        ["Fly To This Secret's Island"] = "Bay tới đảo của bí mật này",
+        ["Travel To Sea 1"] = "Sang Sea 1",
+        ["Refresh Secret Progress"] = "Làm mới tiến độ",
+        ["Auto All Secrets"] = "Tự làm tất cả bí mật",
+        ["Auto Do All Island Secrets"] = "Tự làm bí mật đảo",
+        ["Skip Current Secret"] = "Bỏ qua bí mật đang làm",
+        ["Save Secrets Run Log"] = "Lưu nhật ký chạy",
+        ["Claim Secret Levels Now"] = "Nhận cấp bí mật ngay",
         ["Devil Fruit Tab"] = "Trái ác quỷ",
         ["Travel Between Seas"] = "Đi giữa các Sea",
         ["Islands & NPCs"] = "Đảo & NPC",
@@ -1708,7 +1744,7 @@ local _mM = (function()
     }, { corner(8), stroke() })
     -- biểu tượng kính lúp vẽ bằng khung (ký tự ⌕ không có trong font của Roblox)
     do
-        local ring = new("Frame", {
+        local _ring = new("Frame", {
             BackgroundTransparency = 1,
             Size = UDim2.new(0, 9, 0, 9),
             Position = UDim2.new(0, 9, 0.5, -6),
@@ -2171,7 +2207,7 @@ local _mM = (function()
     -- nhóm tab trên thanh bên + thứ tự hiển thị
     local TAB_GROUPS = {
         { vi = "BẮT ĐẦU", en = "START", pages = { "Quick Start", "Teleport", "Status And Server" } },
-        { vi = "FARM", en = "FARM", pages = { "Farming", "Setting Farm", "Boss", "Farming Other" } },
+        { vi = "FARM", en = "FARM", pages = { "Farming", "Setting Farm", "Boss", "Island Secrets", "Farming Other" } },
         { vi = "SỰ KIỆN", en = "EVENTS", pages = { "Sea Event", "Volcano Event", "Fruit and Raid, Dungeon" } },
         {
             vi = "NÂNG CẤP",
@@ -2710,7 +2746,7 @@ local _mM = (function()
                         Parent = row,
                     })
                     local cur = tostring(text)
-                    local lb = bindFn(l, "Text", function()
+                    local _lb = bindFn(l, "Text", function()
                         return tr(cur)
                     end)
                     register(row, text)
@@ -2778,7 +2814,7 @@ local _mM = (function()
                         Size = UDim2.new((value - min) / (max - min), 0, 1, 0),
                         Parent = track,
                     }, { corner(3), grad(0) })
-                    local knob = new("Frame", {
+                    local _knob = new("Frame", {
                         BackgroundColor3 = Color3.new(1, 1, 1),
                         AnchorPoint = Vector2.new(0.5, 0.5),
                         Position = UDim2.new(1, 0, 0.5, 0),
@@ -4242,7 +4278,7 @@ do
         Size = UDim2.new(0, 8, 0, 8),
     }, head)
     _iNew("UICorner", { CornerRadius = UDim.new(1, 0) }, hDot)
-    local hTitle = _iNew("TextLabel", {
+    local _hTitle = _iNew("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.new(0, 16, 0, 0),
         Size = UDim2.new(0.32, 0, 1, 0),
@@ -4829,6 +4865,7 @@ function IsMobAlive(_sj)
     then
         return true
     end
+    return false
 end
 local _sk = { "Deandre", "Urban", "Diablo" }
 function DetectEliteHunter()
@@ -9657,16 +9694,39 @@ BossDarkbeardSection.CreateToggle(
         SaveSettings("Hop Find Darkbeard", _Mr)
     end
 )
+KairoFruitGhost = setmetatable({}, { __mode = "k" })
 function GetPathFruit()
-    local _Ms, _Mt, _Mu = next, game.Workspace:GetChildren()
-    for _Mv, _Mw in _Ms, _Mt, _Mu do
-        if
-            (_Mw:IsA("Tool") or (_Mw:IsA("Model")))
-            and (string.find(_Mw.Name, "Fruit"))
-            and (_Mw:FindFirstChild("Handle"))
-        then
-            return _Mw
+    local _me = _bP.Character and _bP.Character:FindFirstChild("HumanoidRootPart")
+    local _best, _bd, _far, _fd = nil, math.huge, nil, math.huge
+    for _, _Mw in ipairs(game.Workspace:GetChildren()) do
+        if (_Mw:IsA("Tool") or _Mw:IsA("Model")) and string.find(_Mw.Name, "Fruit") and not _Mw:FindFirstChild("HumanoidRootPart") then
+            local _h = _Mw:FindFirstChild("Handle")
+            if _h and _h:IsA("BasePart") then
+                local _d = _me and (_h.Position - _me.Position).Magnitude or 0
+                if _d < _bd then
+                    _best, _bd = _Mw, _d -- trái gần nhất trước
+                end
+            elseif _Mw:IsA("Model") and _me and not KairoFruitGhost[_Mw] and _Mw.Name:match("^%s*Fruit%s*$") then
+                -- ảnh người dùng: bay tới tượng Colosseum = gặp Model khác có chữ "Fruit". Trái mọc tự nhiên tên đúng "Fruit "
+                -- (giống Finder) -> chỉ nhận vỏ tên đúng như vậy
+                -- trái ở xa: game chưa tải ruột (không có Handle) nhưng vẫn biết vị trí qua WorldPivot.
+                -- Đứng gần (<150) mà vẫn rỗng = vỏ của trái đã bị nhặt -> bỏ qua luôn
+                local _pv = _Mw.WorldPivot.Position
+                local _d = (_pv - _me.Position).Magnitude
+                if _pv.Magnitude > 1 and _d < 150 then
+                    KairoFruitGhost[_Mw] = true
+                elseif _pv.Magnitude > 1 and _d < _fd then
+                    _far, _fd = _Mw, _d
+                end
+            end
         end
+    end
+    if _best then
+        return _best
+    end
+    if _far then
+        -- trả về bảng giả có Handle = điểm vị trí để vòng dịch chuyển bay tới cho game tải trái về
+        return { Handle = { Position = _far.WorldPivot.Position, CFrame = CFrame.new(_far.WorldPivot.Position + Vector3.new(0, 5, 0)) }, Unloaded = true }
     end
 end
 function GetPirateRaid(_Mx)
@@ -10063,12 +10123,12 @@ function PathFindChest()
 end
 function GetNearestChest()
     local _NK, _NL, _NM = next, game:GetService("CollectionService"):GetTagged("_ChestTagged")
-    local _NN, _NO, _NP = 1 / 0
+    local _NN, _NP = 1 / 0, nil
     for _NQ, _NR in _NK, _NL, _NM do
         if not _NR:GetAttribute("IsDisabled") and not _NR:FindFirstChild("Ignored") then
             _NQ = _bP:DistanceFromCharacter(_NR.Position)
             if _NQ < _NN then
-                _NN, _NO, _NP = _NQ, i, _NR
+                _NN, _NP = _NQ, _NR
             end
         end
     end
@@ -10079,6 +10139,10 @@ getgenv().ValueCollectChestSpawnGod = 0
 task.spawn(function()
     while task.wait() do
         local _Op, _Oq = pcall(function()
+            -- [Island Secrets] bay tới bí mật / săn boss Awakened / tự làm bí mật (chỉ giữ quyền khi cần)
+            if KairoSecretsStep and KairoSecretsStep() then
+                return
+            end
             if Settings["Auto New World"] then
                 if game.PlaceId == getgenv().CheckPlaceId3 and _bP.Data.Level.Value >= 700 then
                     StackFarm = false
@@ -10654,18 +10718,37 @@ task.spawn(function()
                     StackFarm = false
                     StackFarmOther = false
                     KairoOwner("Teleport To Fruit")
-                    if (_Oo.Handle.Position - _bP.Character.HumanoidRootPart.Position).Magnitude <= 5 then
-                        getgenv().noclip = false
-                        game:GetService("VirtualInputManager"):SendKeyEvent(true, "Space", false, game)
-                        wait()
-                        game:GetService("VirtualInputManager"):SendKeyEvent(false, "Space", false, game)
+                    local _hrpF = _bP.Character.HumanoidRootPart
+                    -- trạng thái trên island: đang bay tới trái nào, còn bao xa
+                    pcall(function()
+                        local _dF = math.floor((_Oo.Handle.Position - _hrpF.Position).Magnitude)
+                        local _nF = _Oo.Unloaded and KairoL("trái chưa tải", "unloaded fruit") or GetFruitName(_Oo)
+                        getgenv().SetKairoStatus(KairoL("Trái: bay tới ", "Fruit: flying to ") .. tostring(_nF) .. " (" .. _dF .. "m)", 2)
+                    end)
+                    if (_Oo.Handle.Position - _hrpF.Position).Magnitude <= 8 then
+                        -- chạm vào trái để nhặt (cách cũ nhảy Space thường không chạm tới Handle)
+                        _hrpF.CFrame = _Oo.Handle.CFrame
+                        pcall(function()
+                            firetouchinterest(_hrpF, _Oo.Handle, 0)
+                            task.wait(0.05)
+                            firetouchinterest(_hrpF, _Oo.Handle, 1)
+                        end)
+                        task.wait(0.3)
                     else
                         toTarget(_Oo.Handle.CFrame, true)
                     end
                     return
                 elseif Settings["Teleport To Fruit [ Hop Server ]"] then
+                    pcall(function()
+                        getgenv().SetKairoStatus(KairoL("Trái: server không có trái -> đổi server", "Fruit: no fruit here -> hopping"), 8)
+                    end)
                     HopServer()
                     wait(5)
+                else
+                    -- người dùng: bật lên mà không có trái thì phải báo "server không có trái" (trước đây im lặng, tưởng hỏng)
+                    pcall(function()
+                        getgenv().SetKairoStatus(KairoL("Trái: server không có trái", "Fruit: no fruit in this server"), 3)
+                    end)
                 end
             end
             if not StackFarm then
@@ -22469,6 +22552,9 @@ function GetEspFruit()
         if
             (_bvX:IsA("Tool") or (_bvX:IsA("Model")))
             and (string.find(_bvX.Name, "Fruit"))
+            -- workspace luôn có NPC "Blox Fruit Gacha" và vỏ "Fruit" rỗng (không có Handle): bản cũ gọi .Handle là lỗi
+            -- -> cả vòng ESP dừng ở đó, không hiện trái nào. Phải kiểm tra có Handle trước
+            and _bvX:FindFirstChild("Handle")
             and not _bvX.Handle:FindFirstChild("Ignored")
         then
             return _bvX
@@ -22533,7 +22619,7 @@ function GetFruitName(_bvZ, _bwa)
             _bwb = if table.find(_bwc, _bwf) then _bwg else _bwb
         end
     end
-    if _bwb == "Fruit " then
+    if _bwb == "Fruit" then -- (bản cũ so với "Fruit " có dấu cách -> không bao giờ đúng, Spirit/Blizzard/Portal/Rubber không nhận ra)
         _bwc = _bvZ:FindFirstChild("Fruit")
         _bwb = if _bwc
             then if _bwc:FindFirstChild("Retopo_Cube.001")
@@ -22557,65 +22643,146 @@ function EspFruit()
     local _bwk = Instance.new("IntValue")
     _bwk.Name = "Ignored"
     _bwk.Parent = _bwj
-    local _bwl, _bwm =
-        ({
-            ["Leopard Fruit"] = Color3.fromRGB(255, 170, 0),
-            ["Dragon (East) Fruit"] = Color3.fromRGB(255, 0, 0),
-            ["Dragon (West) Fruit"] = Color3.fromRGB(255, 80, 80),
-            ["Kitsune Fruit"] = Color3.fromRGB(200, 100, 255),
-            ["Spirit Fruit"] = Color3.fromRGB(120, 200, 255),
-            ["Venom Fruit"] = Color3.fromRGB(180, 60, 200),
-            ["Dough Fruit"] = Color3.fromRGB(255, 220, 180),
-            ["Light Fruit"] = Color3.fromRGB(255, 255, 150),
-        })[_bwi] or (Color3.fromRGB(255, 255, 255)), Drawing.new("Text")
-    _bwm.Visible = false
-    _bwm.Transparency = 1
-    _bwm.Text = _bwi
-    _bwm.Color = _bwl
-    _bwm.Size = 20
-    _bwm.Outline = true
-    _bwm.OutlineColor = Color3.fromRGB(0, 0, 0)
-    _bwm.Center = true
-    _bwm.Font = 2
-    local _bwn = Drawing.new("Square")
-    _bwn.Visible = false
-    _bwn.Filled = true
-    _bwn.Color = Color3.fromRGB(0, 0, 0)
-    _bwn.Transparency = 0.4
+    local _bwl = ({
+        ["Leopard Fruit"] = Color3.fromRGB(255, 170, 0),
+        ["Dragon (East) Fruit"] = Color3.fromRGB(255, 0, 0),
+        ["Dragon (West) Fruit"] = Color3.fromRGB(255, 80, 80),
+        ["Kitsune Fruit"] = Color3.fromRGB(200, 100, 255),
+        ["Spirit Fruit"] = Color3.fromRGB(120, 200, 255),
+        ["Venom Fruit"] = Color3.fromRGB(180, 60, 200),
+        ["Dough Fruit"] = Color3.fromRGB(255, 220, 180),
+        ["Light Fruit"] = Color3.fromRGB(255, 255, 150),
+    })[_bwi] or Color3.fromRGB(255, 255, 255)
+    -- BillboardGui thay cho Drawing: executor điện thoại (Delta...) nhiều bản không có Drawing -> ESP không hiện
+    local _gui = Instance.new("BillboardGui")
+    _gui.Name = "KairoFruitESP"
+    _gui.AlwaysOnTop = true
+    _gui.Size = UDim2.fromOffset(200, 26)
+    _gui.StudsOffset = Vector3.new(0, 3, 0)
+    _gui.MaxDistance = 1e6
+    _gui.Adornee = _bwj
+    local _lbl = Instance.new("TextLabel")
+    _lbl.Size = UDim2.fromScale(1, 1)
+    _lbl.BackgroundColor3 = Color3.new(0, 0, 0)
+    _lbl.BackgroundTransparency = 0.45
+    _lbl.TextColor3 = _bwl
+    _lbl.TextStrokeTransparency = 0.3
+    _lbl.Font = Enum.Font.GothamBold
+    _lbl.TextSize = 15
+    _lbl.Text = _bwi
+    _lbl.Parent = _gui
+    pcall(function()
+        _gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+    end)
+    if not _gui.Parent then
+        _gui.Parent = _bP:FindFirstChildOfClass("PlayerGui")
+    end
     spawn(function()
         repeat
-            task.wait()
-            if _bwj then
-                local _bwo, _bwp = workspace.CurrentCamera:WorldToViewportPoint(_bwj.Position)
-                if _bwp then
-                    _bwm.Text = _bwi .. " [" .. math.round(_bP:DistanceFromCharacter(_bwj.Position)) .. "m]"
-                    _bwm.Position = Vector2.new(_bwo.X, _bwo.Y - 20)
-                    _bwm.Color = _bwl
-                    _bwm.Visible = true
-                    local _bwq = _bwm.TextBounds
-                    _bwn.Position = Vector2.new(_bwm.Position.X - _bwq.X / 2 - 4, _bwm.Position.Y - 2)
-                    _bwn.Size = Vector2.new(_bwq.X + 8, _bwq.Y + 4)
-                    _bwn.Visible = true
-                else
-                    _bwm.Visible = false
-                    _bwn.Visible = false
-                end
-            end
+            pcall(function()
+                _lbl.Text = _bwi .. " [" .. math.round(_bP:DistanceFromCharacter(_bwj.Position)) .. "m]"
+            end)
+            task.wait(0.25)
         until not _bwh or not _bwh.Parent or not _bwj.Parent or not Settings["ESP Fruit"]
-        _bwm:Remove()
-        _bwn:Remove()
+        _gui:Destroy()
         if _bwj:FindFirstChild("Ignored") then
             _bwj.Ignored:Destroy()
         end
     end)
 end
+-- trái mọc tự nhiên ở XA: game chưa tải ruột (Model "Fruit " rỗng, không có Handle) nhưng vẫn có vị trí (WorldPivot).
+-- Finder nhặt được trái nhờ đúng cách này. Hiện "Trái chưa tải" ở vị trí đó; tới gần trái tải về thì ESP thường thay chỗ.
+-- Tới gần (<150) mà vẫn rỗng = vỏ của trái đã bị nhặt -> ẩn
+KairoFarEsp = setmetatable({}, { __mode = "k" })
+function EspFruitFar()
+    local _me = _bP.Character and _bP.Character:FindFirstChild("HumanoidRootPart")
+    if not _me then
+        return
+    end
+    for _, _m in ipairs(workspace:GetChildren()) do
+        if _m:IsA("Model") and _m.Name:match("^%s*Fruit%s*$") and not _m:FindFirstChild("Handle") and not KairoFarEsp[_m] and not KairoFruitGhost[_m] then
+            local _pv = _m.WorldPivot.Position
+            if _pv.Magnitude > 1 and (_pv - _me.Position).Magnitude > 150 then
+                local _a = Instance.new("Part")
+                _a.Name = "KairoFruitAnchor"
+                _a.Anchored, _a.CanCollide, _a.CanTouch, _a.CanQuery = true, false, false, false
+                _a.Transparency = 1
+                _a.Size = Vector3.new(1, 1, 1)
+                _a.CFrame = CFrame.new(_pv)
+                _a.Parent = workspace.CurrentCamera
+                local _gui = Instance.new("BillboardGui")
+                _gui.AlwaysOnTop, _gui.MaxDistance = true, 1e6
+                _gui.Size = UDim2.fromOffset(200, 26)
+                _gui.StudsOffset = Vector3.new(0, 3, 0)
+                _gui.Adornee = _a
+                local _l = Instance.new("TextLabel")
+                _l.Size = UDim2.fromScale(1, 1)
+                _l.BackgroundColor3 = Color3.new(0, 0, 0)
+                _l.BackgroundTransparency = 0.45
+                _l.TextColor3 = Color3.fromRGB(200, 200, 200)
+                _l.TextStrokeTransparency = 0.3
+                _l.Font = Enum.Font.GothamBold
+                _l.TextSize = 14
+                _l.Parent = _gui
+                pcall(function()
+                    _gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+                end)
+                if not _gui.Parent then
+                    _gui.Parent = _bP:FindFirstChildOfClass("PlayerGui")
+                end
+                KairoFarEsp[_m] = true
+                spawn(function()
+                    while Settings["ESP Fruit"] and _m.Parent and not _m:FindFirstChild("Handle") do
+                        local _h = _bP.Character and _bP.Character:FindFirstChild("HumanoidRootPart")
+                        local _d = _h and (_h.Position - _pv).Magnitude or 0
+                        if _d < 150 then
+                            KairoFruitGhost[_m] = true -- tới gần mà vẫn rỗng: vỏ trái đã bị nhặt
+                            break
+                        end
+                        _l.Text = KairoL("Trái chưa tải", "Unloaded fruit") .. " [" .. math.round(_d) .. "m]"
+                        task.wait(0.5)
+                    end
+                    _gui:Destroy()
+                    _a:Destroy()
+                    KairoFarEsp[_m] = nil
+                end)
+            end
+        end
+    end
+end
 ESPSection.CreateToggle({ Title = "ESP Fruit", Desc = nil, Default = Settings["ESP Fruit"] or false }, function(_bwr)
     if _bwr then
         spawn(function()
-            while Settings["ESP Fruit"] and (wait()) do
-                local _bws, _bwt = pcall(function()
-                    EspFruit()
+            local _lastCnt = -1
+            while Settings["ESP Fruit"] do
+                -- gắn ESP cho mọi trái mới (mỗi vòng 1 trái), quét 0,3 giây/lần thay vì mỗi khung hình
+                pcall(EspFruit)
+                pcall(EspFruitFar)
+                -- báo số trái mỗi khi thay đổi (bật lên mà server không có trái thì báo luôn "không có trái")
+                pcall(function()
+                    local _cnt, _names = 0, {}
+                    for _, _o in ipairs(workspace:GetChildren()) do
+                        if (_o:IsA("Tool") or _o:IsA("Model")) and _o.Name:find("Fruit") and not _o:FindFirstChild("HumanoidRootPart") then
+                            if _o:FindFirstChild("Handle") then
+                                _cnt += 1
+                                _names[#_names + 1] = GetFruitName(_o)
+                            elseif _o:IsA("Model") and _o.Name:match("^%s*Fruit%s*$") and not KairoFruitGhost[_o] then
+                                _cnt += 1
+                                _names[#_names + 1] = KairoL("trái chưa tải", "unloaded fruit")
+                            end
+                        end
+                    end
+                    if _cnt ~= _lastCnt then
+                        _lastCnt = _cnt
+                        _mM.CreateNoti({
+                            Title = "Kairo Hub",
+                            Desc = _cnt == 0 and KairoL("ESP trái: server không có trái", "Fruit ESP: no fruit in this server")
+                                or (KairoL("ESP trái: có ", "Fruit ESP: ") .. _cnt .. KairoL(" trái - ", " fruit(s) - ") .. table.concat(_names, ", ")),
+                            ShowTime = 6,
+                        })
+                    end
                 end)
+                task.wait(0.3)
             end
         end)
     end
@@ -23253,6 +23420,7 @@ SectionWebhook.CreateToggle(
         SaveSettings("Webhook Find Mirage", _byT)
     end
 )
+do -- khối riêng: biến của phần này không chiếm chỗ biến của cả script (Delta: giới hạn 200 biến)
 local _kairoExtras = function()
     -- ===================== Tính năng mới (Kairo Extras) =====================
     local _xRS = game:GetService("ReplicatedStorage")
@@ -23839,6 +24007,8 @@ local _okEx, _errEx = pcall(_kairoExtras)
 if not _okEx then
     warn("[KairoExtras] " .. tostring(_errEx))
 end
+end
+do -- khối riêng: biến của phần này không chiếm chỗ biến của cả script (Delta: giới hạn 200 biến)
 local _kairoExtras2 = function()
     -- ===================== Tính năng mới đợt 2 (dựa trên remote game mới) =====================
     local RS = game:GetService("ReplicatedStorage")
@@ -24048,7 +24218,7 @@ local _kairoExtras2 = function()
     local function trySub(name, start)
         local rf = net("RF/SubmarineTransportation")
         invoke(rf, "GetAvailableLocations")
-        local ok, r = invoke(rf, "InitiateTeleport", name)
+        local _ok, r = invoke(rf, "InitiateTeleport", name)
         local t0 = tick()
         repeat
             task.wait(0.25)
@@ -24130,6 +24300,7 @@ end
 local _okEx2, _errEx2 = pcall(_kairoExtras2)
 if not _okEx2 then
     warn("[KairoExtras2] " .. tostring(_errEx2))
+end
 end
 -- [Kairo] tự chạy lại script sau khi dịch chuyển / đổi server
 do
@@ -25103,6 +25274,7 @@ _mM.OnToggleOff = function()
         TweenManager.CancelCurrent()
     end)
 end
+do -- khối riêng: biến của phần này không chiếm chỗ biến của cả script (Delta: giới hạn 200 biến)
 local _kairoQuickStart = function()
     -- ===================== Tab BẮT ĐẦU NHANH =====================
     local LP = game:GetService("Players").LocalPlayer
@@ -25222,5 +25394,9404 @@ end
 local _okQS, _errQS = pcall(_kairoQuickStart)
 if not _okQS then
     warn("[KairoQuickStart] " .. tostring(_errQS))
+end
+end
+-- ===================== Tab BÍ MẬT ĐẢO (Island Secrets, Sea 1, cấp 2800 -> 3000) =====================
+-- Dữ liệu lấy từ server (giống hội thoại Secrets Master):
+--   RF/RequestBonusMomentReplication {Type="GetMomentProgress"} -> Data["Sea1/<Đảo>/<Tên>"] = true/false
+--   RF/RequestNextRaidHint -> { Boss, Island, Seconds, State = Dormant/Arming/Armed/Triggered/Deferred, Rumor }
+do -- khối riêng: biến của phần này không chiếm chỗ biến của cả script (Delta: giới hạn 200 biến)
+local _kairoSecrets = function()
+    -- trạng thái săn boss / chef / lookout gộp vào 1 bảng (Delta: giới hạn 200 biến cục bộ)
+    local HS = {}
+    -- luồng tự làm bí mật nhường quyền di chuyển cho phần săn boss Awakened (tránh 2 bên kéo nhân vật 2 hướng)
+    local ENGINE_THREAD = nil
+    local _rawToTarget = toTarget
+    local function toTarget(cf, ...)
+        if ENGINE_THREAD and coroutine.running() == ENGINE_THREAD then
+            while (getgenv().KairoSecretsHunting or os.clock() < (getgenv().KairoHuntUntil or 0)) do
+                task.wait(0.5)
+            end
+        end
+        return _rawToTarget(cf, ...)
+    end
+    local RS = game:GetService("ReplicatedStorage")
+    local LP = game:GetService("Players").LocalPlayer
+    local T_AUTO = "Auto Awakened Boss (Island Secrets)"
+    local T_DONE = "Also Hunt Completed Awakened Bosses"
+    local T_HOP = "Hop Servers For Bosses And Events"
+    local JOINED_AT = os.clock()
+    local LEAD = 150 -- bay tới đảo trước khi boss thức (giây)
+    local function vi()
+        return not (_mM.GetLanguage and _mM.GetLanguage() == "en")
+    end
+    local function isSea1()
+        return game.PlaceId == 2753915549 or game.PlaceId == 85211729168715
+    end
+    local function status(t)
+        pcall(function()
+            getgenv().SetKairoStatus(t, 3)
+        end)
+    end
+
+    -- điểm đứng của từng đảo (TeleportPoints trong Definitions.Map)
+    local ISL = {
+        ["Colosseum"] = Vector3.new(-2143, 152, -3025),
+        ["Desert"] = Vector3.new(1330, 103, 4489),
+        ["Fountain"] = Vector3.new(5420, 431, 4396),
+        ["Frozen Village"] = Vector3.new(1394, 39, -1321),
+        ["Jungle"] = Vector3.new(-1340, 136, -101),
+        ["Magma Village"] = Vector3.new(-5513, 64, 8577),
+        ["Marine Fortress"] = Vector3.new(-5180, 281, 4383),
+        ["Middle Town"] = Vector3.new(-703, 9, 1575),
+        ["Pirate Village"] = Vector3.new(-807, 27, 4119),
+        ["Prison"] = Vector3.new(5270, 163, 844),
+        ["Sky"] = Vector3.new(-4808, 721, -2668),
+        ["SkyArea2"] = Vector3.new(-7950, 5815, -1968),
+        ["Underwater City"] = Vector3.new(61147, 20, 1366),
+    }
+    local ISL_ORDER = {
+        "Middle Town", "Jungle", "Pirate Village", "Desert", "Frozen Village", "Marine Fortress", "Sky",
+        "SkyArea2", "Prison", "Colosseum", "Magma Village", "Underwater City", "Fountain",
+    }
+    local ISL_VI = { ["Sky"] = "Skylands (dưới)", ["SkyArea2"] = "Skylands (trên)", ["Fountain"] = "Fountain City" }
+    local ISL_EN = { ["Sky"] = "Lower Skylands", ["SkyArea2"] = "Upper Skylands", ["Fountain"] = "Fountain City" }
+    local function islName(k)
+        return (vi() and ISL_VI[k] or ISL_EN[k]) or k
+    end
+    -- bí mật đánh boss Awakened (dự phòng khi không đọc được Definitions.Map)
+    local AWAKENED = {
+        ["Banana Tree"] = true,
+        ["Chef's Kiss"] = true,
+        ["Echoes Through the Clouds"] = true,
+        ["Lever Jailbreak"] = true,
+        ["Pearl of the Deep"] = true,
+        ["The Tyrant Awakens"] = true,
+        ["Fortress Under Fire"] = true,
+        ["Fountain Wire Repair"] = true,
+        ["Frozen Defense"] = true,
+        ["One Last Eruption"] = true,
+    }
+    local function resolveIsland(name)
+        if type(name) ~= "string" then
+            return nil
+        end
+        local ln = name:lower()
+        for k in pairs(ISL) do
+            if k:lower() == ln then
+                return k
+            end
+        end
+        if ln:find("fountain", 1, true) then
+            return "Fountain"
+        elseif ln:find("underwater", 1, true) or ln:find("fishman", 1, true) then
+            return "Underwater City"
+        elseif ln:find("lower", 1, true) and ln:find("sky", 1, true) then
+            return "Sky"
+        elseif ln:find("sky", 1, true) then
+            return "SkyArea2" -- boss Awakened của Skylands nằm ở đảo trên
+        end
+        for k in pairs(ISL) do
+            local lk = k:lower()
+            if ln:find(lk, 1, true) or lk:find(ln, 1, true) then
+                return k
+            end
+        end
+        return nil
+    end
+
+    -- ---------- định nghĩa (gợi ý, nhãn) - chỉ đọc được khi đang ở Sea 1 ----------
+    local DEF = nil -- [address] = { rumor = {..}, tags = {..} }
+    local function loadDefs()
+        if DEF or not isSea1() then
+            return DEF
+        end
+        pcall(function()
+            local MapDef = require(RS.Definitions.Map)
+            local cur = MapDef.findCurrentMap()
+            local d = {}
+            for _, isl in pairs(cur.Islands) do
+                if isl.BonusMoments then
+                    for _, m in pairs(isl.BonusMoments) do
+                        local addr = MapDef.getAddress(m)
+                        local tags = {}
+                        for _, t in ipairs(m.Tags or {}) do
+                            tags[t] = true
+                        end
+                        d[addr] = { rumor = m.Dialogue and m.Dialogue.Rumor, tags = tags }
+                    end
+                end
+            end
+            if next(d) then
+                DEF = d
+            end
+        end)
+        return DEF
+    end
+
+    -- ---------- tiến độ ----------
+    local PROG, progAt = nil, -100
+    local function getProg(force)
+        if force or os.clock() - progAt > 30 then
+            progAt = os.clock()
+            local r = KairoNetInvoke("RF/RequestBonusMomentReplication", { Type = "GetMomentProgress" })
+            if type(r) == "table" and type(r.Data) == "table" then
+                PROG = r.Data
+            end
+        end
+        return PROG
+    end
+    local function parseAddr(a)
+        return a:match("^([^/]+)/([^/]+)/(.+)$")
+    end
+    -- tên boss theo đảo: lấy từ gợi ý boss của server (lưu lại để lần sau vẫn biết), kèm vài tên đã thấy trong log
+    local BOSS_OF = {}
+    pcall(function()
+        if isfile and isfile("Kairo Hub/boss_names.txt") then
+            for line in readfile("Kairo Hub/boss_names.txt"):gmatch("[^\n]+") do
+                local k, v = line:match("^(.-)=(.+)$")
+                if k then
+                    BOSS_OF[k] = v
+                end
+            end
+        end
+    end)
+    local function rememberBoss(islKey, boss)
+        if not islKey or type(boss) ~= "string" or BOSS_OF[islKey] == boss then
+            return
+        end
+        BOSS_OF[islKey] = boss
+        pcall(function()
+            local out = {}
+            for k, v in pairs(BOSS_OF) do
+                out[#out + 1] = k .. "=" .. v
+            end
+            if makefolder and not (isfolder and isfolder("Kairo Hub")) then
+                makefolder("Kairo Hub")
+            end
+            writefile("Kairo Hub/boss_names.txt", table.concat(out, "\n"))
+        end)
+    end
+    -- tên đã thấy trong các log trước (chỉ điền khi chưa có)
+    for isl, boss in pairs({ ["Jungle"] = "The Gorilla King", ["Fountain City"] = "Cyborg", ["Marine Fortress"] = "Vice Admiral", ["Underwater City"] = "Fishman Lord" }) do
+        local k = resolveIsland(isl)
+        if k and not BOSS_OF[k] then
+            BOSS_OF[k] = boss
+        end
+    end
+    local function isAwakened(addr, name)
+        local d = DEF and DEF[addr]
+        if d and d.tags then
+            return d.tags.AwakenedBossBattle == true
+        end
+        return AWAKENED[name] == true
+    end
+    -- đảo này còn bí mật boss Awakened cần đánh không
+    local function islandWanted(islKey)
+        if Settings[T_DONE] then
+            return true
+        end
+        local p = getProg()
+        if not p then
+            return true
+        end
+        local any = false
+        for addr, done in pairs(p) do
+            local _, isl, name = parseAddr(addr)
+            -- tên đảo trong địa chỉ (vd. "Magma") khác tên đảo đã quy đổi (vd. "Magma Village")
+            if (isl == islKey or resolveIsland(isl) == islKey) and isAwakened(addr, name) then
+                any = true
+                if not done then
+                    return true
+                end
+            end
+        end
+        return not any -- đảo không có trong danh sách: cứ đánh
+    end
+    -- một đảo có thể có 2 boss Awakened (Skylands trên: Wysper/Sky Warlord và Lightning God) -> xét theo TÊN boss trong lịch
+    local BOSS_SECRET = {
+        ["Wysper"] = "The Tyrant Awakens",
+        ["Sky Warlord"] = "The Tyrant Awakens",
+        ["Lightning God"] = "Echoes Through the Clouds",
+        ["Thunder God"] = "Echoes Through the Clouds",
+        ["Chef"] = "Chef's Kiss",
+    }
+    local function bossWanted(islKey, boss)
+        if Settings[T_DONE] then
+            return true
+        end
+        local sn = boss and BOSS_SECRET[tostring(boss)]
+        if sn then
+            local p = getProg()
+            if p then
+                for addr, done in pairs(p) do
+                    local _, _, nm = parseAddr(addr)
+                    if nm == sn then
+                        return not done
+                    end
+                end
+            end
+        end
+        return islandWanted(islKey)
+    end
+
+    -- ---------- boss sắp thức ----------
+    local HINT, hintAt = nil, -100
+    local function getHint(force)
+        local every = (HINT and HINT.State ~= "Dormant") and 4 or 10
+        if force or os.clock() - hintAt > every then
+            hintAt = os.clock()
+            local r = KairoNetInvoke("RF/RequestNextRaidHint")
+            if type(r) == "table" then
+                r._t = os.clock()
+                HINT = r
+            else
+                HINT = nil
+            end
+        end
+        return HINT
+    end
+    local function secondsLeft(h)
+        local s = tonumber(h and h.Seconds)
+        if not s then
+            return nil
+        end
+        return math.max(0, s - (os.clock() - (h._t or os.clock())))
+    end
+    local function findBoss(name)
+        if type(name) ~= "string" or name == "" then
+            return nil, 0
+        end
+        local ln = name:lower()
+        local best, score = nil, 0
+        for _, root in ipairs({ workspace:FindFirstChild("Enemies"), RS }) do
+            if root then
+                for _, m in ipairs(root:GetChildren()) do
+                    if m:IsA("Model") and m.Name:lower():find(ln, 1, true) and IsMobAlive(m) then
+                        local s = (m.Name:lower():find("awaken", 1, true) or m:GetAttribute("Awakened")) and 2 or 1
+                        if s > score then
+                            best, score = m, s
+                        end
+                    end
+                end
+            end
+        end
+        return best, score
+    end
+    local function fight(b, noProgSecs)
+        local hm0 = b:FindFirstChildOfClass("Humanoid")
+        local bestHp = hm0 and hm0.Health or math.huge
+        local progAt = os.clock()
+        repeat
+            -- log 07:00: đang đánh thử Warden thì cần gạt bật (SetActive) -> vẫn đánh tiếp 15 giây, người khác giải mất.
+            -- minigame của boss vừa bật: dừng đánh ngay để quay về giải minigame
+            local mgF = getgenv().KairoBossMinigameActive
+            local mg = mgF and mgF()
+            if mg then
+                return "minigame", mg
+            end
+            if noProgSecs then
+                local hmx = b:FindFirstChildOfClass("Humanoid")
+                if hmx and hmx.Health < bestHp - 1 then
+                    bestHp = hmx.Health
+                    progAt = os.clock()
+                elseif os.clock() - progAt > noProgSecs then
+                    return "noprogress"
+                end
+            end
+            task.wait()
+            pcall(function()
+                sizepart(b)
+                local off = Settings["Select Weapon"] == "Blox Fruit" and -7 or 7
+                toTarget(b.HumanoidRootPart.CFrame * CFrame.new(off, 20, 0))
+                ClickM1(b)
+                UsedualFlock()
+            end)
+        until not IsMobAlive(b) or not Settings[T_AUTO]
+    end
+
+
+    -- ===================== TỰ LÀM TẤT CẢ BÍ MẬT =====================
+    -- Mỗi lượt: đọc tiến độ server -> chọn bí mật chưa xong kế tiếp -> bay tới đảo ->
+    -- làm như người chơi: bấm nút (ProximityPrompt) của bí mật, đánh vật có thể đánh (thẻ M1HitRegistry),
+    -- đánh quái mới xuất hiện, nhặt rương... -> xong thì làm cái tiếp, quá giờ thì tạm bỏ qua.
+    local T_FULL = "Auto Do All Island Secrets"
+    local CS = game:GetService("CollectionService")
+    local RUNLOG = {}
+    -- dòng giống hệt dòng vừa ghi thì chỉ đếm, không ghi lại (tránh log bị spam đẩy mất phần đầu)
+    local lastLine, lastRep = nil, 0
+    local function rlog(s)
+        s = tostring(s)
+        if s == lastLine then
+            lastRep += 1
+            return
+        end
+        if lastRep > 0 then
+            RUNLOG[#RUNLOG + 1] = os.date("%H:%M:%S ") .. ("   (dòng trên lặp lại thêm %d lần)"):format(lastRep)
+        end
+        lastLine, lastRep = s, 0
+        if #s > 3000 then
+            s = s:sub(1, 3000) .. "…"
+        end
+        RUNLOG[#RUNLOG + 1] = os.date("%H:%M:%S ") .. s
+        HS.logVer = (HS.logVer or 0) + 1
+        if #RUNLOG > 6000 then
+            -- giữ lại các dòng mốc (=== BẮT ĐẦU/XONG/NHẬN CẤP) khi cắt bớt phần cũ
+            local keep = {}
+            for i, l in ipairs(RUNLOG) do
+                if i > #RUNLOG - 4000 or l:find("===", 1, true) then
+                    keep[#keep + 1] = l
+                end
+            end
+            RUNLOG = keep
+        end
+    end
+    local function saveLog()
+        if HS.savedVer == (HS.logVer or 0) then
+            return -- không có dòng mới: khỏi ghi lại file (đỡ hao máy)
+        end
+        HS.savedVer = HS.logVer or 0
+        pcall(function()
+            if makefolder and not (isfolder and isfolder("Kairo Hub")) then
+                makefolder("Kairo Hub")
+            end
+            writefile("Kairo Hub/secrets_run.txt", table.concat(RUNLOG, "\n"))
+        end)
+    end
+    -- nghe sự kiện server gửi cho từng bí mật (để biết vật cần đánh, rương, trạng thái)
+    local MEV = {}
+    local function fmtArg(v)
+        local t = typeof(v)
+        if t == "Instance" then
+            return v:GetFullName()
+        elseif t == "Vector3" or t == "CFrame" then
+            local p = t == "CFrame" and v.Position or v
+            return ("%s(%d,%d,%d)"):format(t, p.X, p.Y, p.Z)
+        elseif t == "table" then
+            local n = 0
+            for _ in pairs(v) do
+                n += 1
+            end
+            return "{" .. n .. "}"
+        end
+        return tostring(v)
+    end
+    HS.evlog = {}
+    pcall(function()
+        RS.Remotes:WaitForChild("BonusMomentsRemoteEvent", 10).OnClientEvent:Connect(function(name, ev, ...)
+            local args = table.pack(...)
+            MEV[name] = MEV[name] or {}
+            MEV[name][ev] = { args = args, t = os.clock(), n = ((MEV[name][ev] or {}).n or 0) + 1 }
+            local s = {}
+            -- bản chính thức: sự kiện của bí mật KHÔNG đang làm (vd Electric Fighting Teacher bắn "Charge" vài giây/lần)
+            -- chỉ ghi 1 lần mỗi 60 giây cho mỗi loại -> log gọn, file nhẹ; bí mật đang làm và Echoes vẫn ghi đủ
+            local key = tostring(name) .. "/" .. tostring(ev)
+            local now = os.clock()
+            if name ~= getgenv().KairoCurSecretName and name ~= "Echoes Through the Clouds" then
+                if now - (HS.evlog[key] or -1e9) < 60 then
+                    return
+                end
+            end
+            HS.evlog[key] = now
+            for i = 1, math.min(args.n, 6) do
+                s[#s + 1] = fmtArg(args[i])
+            end
+            rlog(("[sự kiện] %s / %s  %s"):format(tostring(name), tostring(ev), table.concat(s, ", ")))
+        end)
+    end)
+    local CTRL
+    local function loadedMoment(name)
+        if not CTRL then
+            local ok, c = pcall(require, RS.Controllers.BonusMomentsController)
+            CTRL = ok and c or false
+        end
+        if CTRL and CTRL.GetLoadedMoments then
+            local ok, t = pcall(CTRL.GetLoadedMoments, CTRL)
+            return ok and type(t) == "table" and t[name] or nil
+        end
+    end
+
+    -- cấu hình từng bí mật: đảo + cách làm
+    --  manual = chưa tự làm được (mini-game / câu đố cần thao tác tay) -> bỏ qua
+    --  boss = bí mật boss Awakened -> để phần săn boss lo (theo giờ server)
+    local SECRETS = {
+        ["Breaking the Ice"] = { island = "Frozen Village", handler = "ice" },
+        ["Frozen Defense"] = { island = "Frozen Village", boss = true },
+        ["Snowman"] = { island = "Frozen Village", handler = "snowman", timeout = 180 },
+        ["The Thieving Monkey"] = { island = "Jungle", handler = "monkey", timeout = 900, patient = true },
+        ["Zipline Repair"] = { island = "Jungle", handler = "zipline", timeout = 400, slow = true },
+        ["Banana Tree"] = { island = "Jungle", boss = true },
+        ["Windmill Maintenance"] = { island = "Pirate Village", handler = "windmill" },
+        ["Tavern Brawl"] = { island = "Pirate Village", handler = "tavern", timeout = 420 },
+        ["Chef's Kiss"] = { island = "Pirate Village", boss = true },
+        ["Archaeologist's Tablet"] = { island = "Desert", handler = "tablet" },
+        ["Rescue Hasan"] = { island = "Desert", handler = "hasan", timeout = 180, slow = true },
+        ["Prickly Harvest"] = { island = "Desert", handler = "prickly", timeout = 600 },
+        ["X Marks The Spot"] = { island = "Middle Town", handler = "xmarks", timeout = 900 },
+        ["Early Access"] = { island = "Middle Town", handler = "early", timeout = 360 },
+        ["Lookout"] = { island = "Middle Town", handler = "lookout", timeout = 240 },
+        ["Fortress Flagpole"] = { island = "Marine Fortress", handler = "flag", timeout = 480 },
+        ["Fortress Under Fire"] = { island = "Marine Fortress", boss = true },
+        ["Battle Plans"] = { island = "Marine Fortress", handler = "battle", timeout = 420 },
+        ["Electric Fighting Teacher"] = { island = "Sky", handler = "electric", timeout = 420 },
+        ["The Clown's Jewels"] = { island = "Sky", handler = "clown", timeout = 420 },
+        ["Unexpected Guest"] = { island = "Sky", handler = "guest", timeout = 420 },
+        ["Temple Intel"] = { island = "Sky", forceIsland = "Sky", handler = "temple", timeout = 480 },
+        ["Echoes Through the Clouds"] = { island = "SkyArea2", boss = true },
+        ["The Tyrant Awakens"] = { island = "SkyArea2", boss = true },
+        ["Don Megalo"] = { island = "Prison", handler = "megalo", timeout = 600 },
+        ["Escape from Alcatraz"] = { island = "Prison", handler = "alcatraz", timeout = 480 },
+        ["Lever Jailbreak"] = { island = "Prison", boss = true },
+        ["King's Apprentice"] = { island = "Colosseum", handler = "kings", timeout = 600 },
+        ["Legendary Creator Statues"] = { island = "Colosseum", handler = "statues", timeout = 600 },
+        ["Crowd Favorite"] = { island = "Colosseum", handler = "crowd", timeout = 1000 },
+        ["Evil Slimes"] = { island = "Magma Village", handler = "slime", timeout = 420 },
+        ["Magma Ore Extraction"] = { island = "Magma Village", handler = "ore", timeout = 1000 },
+        ["One Last Eruption"] = { island = "Magma Village", boss = true },
+        ["Beyond the Bubble"] = { island = "Underwater City", handler = "bubble" },
+        ["Fishman Karate"] = { island = "Underwater City", handler = "fishman", timeout = 90 },
+        ["Pearl of the Deep"] = { island = "Underwater City", boss = true },
+        ["Fountain Pipe Repair"] = { island = "Fountain", handler = "pipe", timeout = 240, quick = true },
+        ["Fountain Wire Repair"] = { island = "Fountain", boss = true },
+        ["Sewer Gangs"] = { island = "Fountain", handler = "sewer", timeout = 360 },
+    }
+    local ORDER = {
+        "Middle Town", "Jungle", "Pirate Village", "Desert", "Frozen Village", "Marine Fortress", "Sky",
+        "SkyArea2", "Prison", "Colosseum", "Magma Village", "Underwater City", "Fountain",
+    }
+    local RADIUS = 650
+    local cooldown = {} -- [tên] = os.clock() được thử lại
+    local mustWait = {} -- [tên] = true: bí mật phải chờ sự kiện (xương rồng nở, dấu chân khỉ...) -> xếp cuối hàng
+    for _, n in ipairs({ "Prickly Harvest", "The Thieving Monkey", "Zipline Repair", "Rescue Hasan", "Tavern Brawl", "Unexpected Guest", "Temple Intel", "The Clown's Jewels", "Evil Slimes", "Crowd Favorite", "Snowman", "Battle Plans" }) do
+        mustWait[n] = true
+    end
+    local CUR = nil -- { name, island, started, deadline, note }
+    local skipNow = false
+    getgenv().KairoSecretsWorking = false
+
+    local function hrp()
+        local c = LP.Character
+        return c and c:FindFirstChild("HumanoidRootPart")
+    end
+    local function posOf(inst)
+        local ok, p = pcall(function()
+            if inst:IsA("BasePart") then
+                return inst.Position
+            elseif inst:IsA("Model") then
+                return inst:GetPivot().Position
+            elseif inst:IsA("Attachment") then
+                return inst.WorldPosition
+            elseif inst.Parent then
+                local pp = inst.Parent
+                if pp:IsA("Attachment") then
+                    return pp.WorldPosition
+                end
+                return pp:IsA("BasePart") and pp.Position or (pp:IsA("Model") and pp:GetPivot().Position) or nil
+            end
+        end)
+        return ok and p or nil
+    end
+    local function sizeOf(inst)
+        local ok, s = pcall(function()
+            if inst:IsA("BasePart") then
+                return inst.Size
+            elseif inst:IsA("Model") then
+                local _, sz = inst:GetBoundingBox()
+                return sz
+            end
+        end)
+        return ok and s or Vector3.new(4, 4, 4)
+    end
+    local function excluded(inst)
+        for _, n in ipairs({ "Characters", "Enemies", "NPCs" }) do
+            local f = workspace:FindFirstChild(n)
+            if f and inst:IsDescendantOf(f) then
+                return true
+            end
+        end
+        return false
+    end
+    -- bay tới cạnh một vật rồi đánh (M1 thật, như người chơi)
+    local WEAPONS = { "Melee", "Sword", "Blox Fruit", "Gun" }
+    -- bấm M1 ở một điểm màn hình KHÔNG có nút giao diện (tránh bấm nhầm menu như bản trước)
+    local VIM = game:GetService("VirtualInputManager")
+    local GuiService = game:GetService("GuiService")
+    local safeX, safeY, safeAt = nil, nil, -100
+    -- menu Kairo nằm trong gethui() (không thuộc PlayerGui/CoreGui) nên phải tự kiểm tra,
+    -- nếu không cú chạm giả lập có thể trúng nút trong menu (vd "Skip Current Secret")
+    local hubRects, hubRectsAt = {}, 0
+    local function hubGuiAt(x, y)
+        if os.clock() - hubRectsAt > 1 then
+            hubRectsAt = os.clock()
+            hubRects = {}
+            local roots = {}
+            pcall(function()
+                local h = gethui and gethui()
+                if typeof(h) == "Instance" then
+                    roots[#roots + 1] = h
+                end
+            end)
+            local inset = GuiService:GetGuiInset().Y
+            for _, root in ipairs(roots) do
+                for _, sg in ipairs(root:GetChildren()) do
+                    if sg:IsA("ScreenGui") and sg.Enabled then
+                        local add = sg.IgnoreGuiInset and 0 or inset
+                        for _, o in ipairs(sg:GetDescendants()) do
+                            if o:IsA("GuiObject") and o.Visible and (o:IsA("GuiButton") or o:IsA("TextBox") or o.BackgroundTransparency < 0.95) then
+                                local shown, a = true, o.Parent
+                                while a and a ~= sg do
+                                    if a:IsA("GuiObject") and not a.Visible then
+                                        shown = false
+                                        break
+                                    end
+                                    a = a.Parent
+                                end
+                                if shown then
+                                    local ap, sz = o.AbsolutePosition, o.AbsoluteSize
+                                    hubRects[#hubRects + 1] = { ap.X, ap.Y + add, ap.X + sz.X, ap.Y + add + sz.Y }
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        for _, r in ipairs(hubRects) do
+            if x >= r[1] - 4 and x <= r[3] + 4 and y >= r[2] - 4 and y <= r[4] + 4 then
+                return true
+            end
+        end
+        return false
+    end
+    local function guiBlocked(x, y)
+        if hubGuiAt(x, y) then
+            return true
+        end
+        local inset = GuiService:GetGuiInset().Y
+        for _, g in ipairs({ LP:FindFirstChildOfClass("PlayerGui"), game:GetService("CoreGui") }) do
+            if g then
+                local ok, list = pcall(function()
+                    return g:GetGuiObjectsAtPosition(x, y - inset)
+                end)
+                if ok and list then
+                    for _, o in ipairs(list) do
+                        if o.Visible and (o:IsA("GuiButton") or o:IsA("TextBox") or (o:IsA("GuiObject") and o.Active and o.BackgroundTransparency < 0.95)) then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+        return false
+    end
+    local function safePoint()
+        if safeX and os.clock() - safeAt < 3 then
+            return safeX, safeY
+        end
+        local vp = workspace.CurrentCamera.ViewportSize
+        for _, fy in ipairs({ 0.3, 0.22, 0.4, 0.15, 0.5 }) do
+            for _, fx in ipairs({ 0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74 }) do
+                local x, y = math.floor(vp.X * fx), math.floor(vp.Y * fy)
+                if not guiBlocked(x, y) then
+                    safeX, safeY, safeAt = x, y, os.clock()
+                    return x, y
+                end
+            end
+        end
+        safeX, safeY, safeAt = nil, nil, os.clock()
+        return nil
+    end
+    -- M1 giống bản đầu (chạm vào đúng vị trí vật trên màn hình - cách game nhận đòn đánh vào cây/vật),
+    -- nhưng: quay camera cho vật vào giữa màn hình và KHÔNG chạm nếu chỗ đó có nút giao diện
+    local function m1(weaponType, target)
+        local cur = LP.Character and LP.Character:FindFirstChildOfClass("Tool")
+        local WT = { Melee = true, Sword = true, ["Blox Fruit"] = true, Gun = true }
+        if cur and not WT[cur.ToolTip] then
+            -- đang cầm đồ vật (bản đồ kho báu, móc...) -> cất đi, cầm vũ khí
+            pcall(function()
+                LP.Character.Humanoid:UnequipTools()
+            end)
+            cur = nil
+            task.wait(0.1)
+        end
+        if not cur then
+            pcall(equiptool, NameWeapon(weaponType or Settings["Select Weapon"] or "Melee"))
+            task.wait(0.1)
+        elseif weaponType then
+            local want = NameWeapon(weaponType)
+            if want and cur.Name ~= want then
+                pcall(equiptool, want)
+                task.wait(0.1)
+            end
+        end
+        local x, y
+        if target then
+            local cam = workspace.CurrentCamera
+            local pt = cam:WorldToViewportPoint(target)
+            local vp = cam.ViewportSize
+            local off = pt.Z <= 0 or pt.X < vp.X * 0.2 or pt.X > vp.X * 0.8 or pt.Y < vp.Y * 0.15 or pt.Y > vp.Y * 0.7
+            if off or guiBlocked(pt.X, pt.Y) then
+                cam.CFrame = CFrame.lookAt(cam.CFrame.Position, target)
+                pt = cam:WorldToViewportPoint(target)
+            end
+            if pt.Z > 0 and not guiBlocked(pt.X, pt.Y) then
+                x, y = pt.X, pt.Y
+            end
+        end
+        if not x and not target then
+            x, y = safePoint()
+        end
+        if x then
+            pcall(function()
+                VIM:SendMouseButtonEvent(x, y, 0, true, game, 1)
+                VIM:SendMouseButtonEvent(x, y, 0, false, game, 1)
+            end)
+        end
+    end
+    -- đứng cố định sát vật (không đổi chỗ liên tục -> hết giật) rồi đánh
+    local function standAndHit(p, reach, seconds, weaponType, cond, yLevel)
+        local r = hrp()
+        if not r then
+            return
+        end
+        local flat = Vector3.new(r.Position.X - p.X, 0, r.Position.Z - p.Z)
+        local dir = flat.Magnitude > 0.5 and flat.Unit or Vector3.new(0, 0, 1)
+        local stand = Vector3.new(p.X, yLevel or p.Y, p.Z) + dir * reach
+        local look = CFrame.lookAt(stand, Vector3.new(p.X, stand.Y, p.Z))
+        local t0 = os.clock()
+        while os.clock() - t0 < (seconds or 6) and cond() do
+            r = hrp()
+            if not r then
+                break
+            end
+            toTarget(look)
+            if (r.Position - stand).Magnitude > 6 then
+                t0 = math.max(t0, os.clock() - (seconds or 6) + 2) -- chưa tới nơi thì chưa tính giờ đánh
+            else
+                m1(weaponType, p)
+            end
+            task.wait(0.15)
+        end
+    end
+    local function hitThing(inst, seconds, weaponType, cond)
+        cond = cond or function()
+            return Settings[T_FULL] and not skipNow
+        end
+        local p = posOf(inst)
+        if not p then
+            return
+        end
+        local sz = sizeOf(inst)
+        local reach = math.clamp(math.max(sz.X, sz.Z) / 2 + 3, 4, 30)
+        standAndHit(p, reach, seconds, weaponType, function()
+            return inst.Parent ~= nil and cond()
+        end)
+    end
+    local function killMob(m, seconds)
+        local t0 = os.clock()
+        repeat
+            task.wait()
+            pcall(function()
+                sizepart(m)
+                local off = Settings["Select Weapon"] == "Blox Fruit" and -7 or 7
+                toTarget(m.HumanoidRootPart.CFrame * CFrame.new(off, 20, 0))
+                ClickM1(m)
+                UsedualFlock()
+            end)
+        until not IsMobAlive(m) or not Settings[T_FULL] or skipNow or os.clock() - t0 > (seconds or 60)
+    end
+    local function firePrompt(pp)
+        local p = posOf(pp)
+        if not p then
+            return
+        end
+        local t0 = os.clock()
+        while os.clock() - t0 < 8 and Settings[T_FULL] and not skipNow do
+            local r = hrp()
+            if r and (r.Position - p).Magnitude <= math.max(4, (pp.MaxActivationDistance or 10) - 2) then
+                break
+            end
+            toTarget(CFrame.new(p + Vector3.new(0, 2, 0)))
+            task.wait(0.1)
+        end
+        rlog(("  bấm nút: %s [%s / %s]"):format(pp:GetFullName(), pp.ActionText, pp.ObjectText))
+        if fireproximityprompt then
+            pcall(fireproximityprompt, pp)
+        else
+            pcall(function()
+                pp:InputHoldBegin()
+                task.wait((pp.HoldDuration or 0) + 0.1)
+                pp:InputHoldEnd()
+            end)
+        end
+        task.wait(0.5)
+    end
+
+    -- tìm việc cần làm quanh đảo
+    local BAD_PROMPT = {
+        ["Use Zipline"] = true,
+        ["Leave Sewers"] = true,
+        ["Interact"] = true,
+        ["Enter"] = true,
+        ["Teleport"] = true,
+    }
+    local promptUsed = {}
+    local mapPrompts, mapPromptsAt = {}, -100
+    local function promptCandidates()
+        if os.clock() - mapPromptsAt > 20 then
+            mapPromptsAt = os.clock()
+            mapPrompts = {}
+            for _, root in ipairs({ workspace:FindFirstChild("Map"), workspace:FindFirstChild("_WorldOrigin") }) do
+                if root then
+                    for _, d in ipairs(root:GetDescendants()) do
+                        if d:IsA("ProximityPrompt") then
+                            mapPrompts[#mapPrompts + 1] = d
+                        end
+                    end
+                end
+            end
+            for _, d in ipairs(workspace:GetChildren()) do
+                for _, x in ipairs(d:IsA("Model") and d:GetDescendants() or {}) do
+                    if x:IsA("ProximityPrompt") then
+                        mapPrompts[#mapPrompts + 1] = x
+                    end
+                end
+            end
+        end
+        local list = table.clone(mapPrompts)
+        for _, x in ipairs(CS:GetTagged("ProximityPrompt")) do
+            list[#list + 1] = x
+        end
+        return list
+    end
+    local function findPrompt(center)
+        local best, bd
+        for _, pp in ipairs(promptCandidates()) do
+            if pp:IsA("ProximityPrompt") and pp.Parent and pp.Enabled and not BAD_PROMPT[pp.ActionText] and not excluded(pp) then
+                if not pp:HasTag("IS_MID_TELEPORT_PROMPT") and not pp.Name:find("Crafting") and not pp.Name:find("EarlyAccessTester") then
+                    local p = posOf(pp)
+                    if p and (p - center).Magnitude < RADIUS and (os.clock() - (promptUsed[pp] or -100)) > 20 then
+                        local d = (p - center).Magnitude
+                        if not bd or d < bd then
+                            best, bd = pp, d
+                        end
+                    end
+                end
+            end
+        end
+        return best
+    end
+    local hitTried = {}
+    local function findHittable(center)
+        local best, bd
+        for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+            if x:IsDescendantOf(workspace) and not excluded(x) then
+                local p = posOf(x)
+                if p and (p - center).Magnitude < RADIUS then
+                    local tries = hitTried[x] or 0
+                    local d = (p - center).Magnitude + tries * 400
+                    if tries < 6 and (not bd or d < bd) then
+                        best, bd = x, d
+                    end
+                end
+            end
+        end
+        return best
+    end
+    -- tên quái thường của đảo (để không đánh lan man quái farm bình thường)
+    local function regularNames(center)
+        local set = {}
+        pcall(function()
+            for _, sp in ipairs(workspace._WorldOrigin.EnemySpawns:GetChildren()) do
+                local p = posOf(sp)
+                if p and (p - center).Magnitude < RADIUS + 200 then
+                    set[(sp.Name:gsub(" %[Lv%. %d+%]", ""))] = true
+                end
+            end
+        end)
+        local en = workspace:FindFirstChild("Enemies")
+        for _, m in ipairs(en and en:GetChildren() or {}) do
+            local r = m:FindFirstChild("HumanoidRootPart")
+            if r and (r.Position - center).Magnitude < RADIUS + 200 then
+                set[m.Name] = true
+            end
+        end
+        return set
+    end
+    local function findNewEnemy(center, regular)
+        local best, bd
+        local en = workspace:FindFirstChild("Enemies")
+        if not en then
+            return nil
+        end
+        for _, m in ipairs(en:GetChildren()) do
+            if IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart") then
+                local special = not regular[m.Name]
+                for k in pairs(m:GetAttributes()) do
+                    local lk = k:lower()
+                    if lk:find("slime") or lk:find("moment") or lk:find("brawl") or lk:find("prisoner") or lk:find("gang") then
+                        special = true
+                    end
+                end
+                if m:HasTag("TavernBrawler") or m:HasTag("ClownJewelsGuard") then
+                    special = true
+                end
+                local d = (m.HumanoidRootPart.Position - center).Magnitude
+                if d < RADIUS and special and (not bd or d < bd) then
+                    best, bd = m, d
+                end
+            end
+        end
+        return best
+    end
+
+
+    -- đánh vào một vị trí (vật không có model riêng, ví dụ chữ X đào kho báu)
+    local function hitPos(p, seconds)
+        standAndHit(p, 4, seconds or 4, nil, function()
+            return Settings[T_FULL] and not skipNow
+        end, p.Y + 3)
+    end
+    -- bấm nút theo chữ hiển thị (ObjectText / ActionText)
+    local function promptByText(texts, near, maxDist)
+        local best, bd
+        for _, pp in ipairs(promptCandidates()) do
+            if pp:IsA("ProximityPrompt") and pp.Parent and pp.Enabled then
+                local ok = false
+                for _, t in ipairs(texts) do
+                    if pp.ObjectText == t or pp.ActionText == t or (pp.Parent and pp.Parent.Name == t) then
+                        ok = true
+                    end
+                end
+                if ok then
+                    local pos = posOf(pp)
+                    local d = pos and near and (pos - near).Magnitude or 0
+                    if pos and (not maxDist or d < maxDist) and (not bd or d < bd) then
+                        best, bd = pp, d
+                    end
+                end
+            end
+        end
+        if best then
+            promptUsed[best] = os.clock()
+            firePrompt(best)
+            return true
+        end
+        return false
+    end
+
+    -- ===== X Marks The Spot (Middle Town): cây -> nhặt bản đồ -> 7 mảnh bản đồ -> đào chữ X -> mở rương -> đánh xương =====
+    local xTrees, xTreeIdx, xTreeHits = nil, 1, 0
+    -- gộp các hàm làm từng bí mật vào 1 bảng: hàm này vượt 200 biến cục bộ khi Delta dịch (lỗi "Out of local registers")
+    local STEP = {}
+    function STEP.xmarksStep(c)
+        local name = "X Marks The Spot"
+        local ev = MEV[name]
+        local st = ev and ev.State and ev.State.args
+        local stage = st and st[1] or "Tree"
+        if not st and not c.initSent then
+            c.initSent = true
+            local lm = loadedMoment(name)
+            if lm then
+                pcall(function()
+                    lm:FireServer("Initialize")
+                end)
+                rlog("  X Marks: gửi Initialize để lấy trạng thái")
+            end
+        end
+        c.note = (vi() and "giai đoạn: " or "stage: ") .. tostring(stage)
+        if stage == "Pickup" then
+            return promptByText({ "Treasure Map" })
+        elseif stage == "Map" then
+            if promptByText({ "Broken Map Piece" }) then
+                return true
+            end
+            local cf = st and st[5]
+            if typeof(cf) == "CFrame" then
+                for _ = 1, 30 do
+                    toTarget(cf + Vector3.new(0, 3, 0))
+                    task.wait(0.1)
+                end
+                return true
+            end
+        elseif stage == "Dig" then
+            local cf = st and st[2]
+            -- bản đồ kho báu che kín màn hình -> tắt khung bản đồ để đánh được chữ X
+            pcall(function()
+                local g = LP.PlayerGui:FindFirstChild("TreasureMapGui")
+                if g and g.Enabled then
+                    g.Enabled = false
+                end
+            end)
+            for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+                if x.Name == name and x:IsDescendantOf(workspace) then
+                    hitThing(x, 5)
+                    return true
+                end
+            end
+            if typeof(cf) == "CFrame" then
+                hitPos(cf.Position, 5)
+                return true
+            end
+        elseif stage == "Chest" then
+            local wo = workspace:FindFirstChild("_WorldOrigin")
+            for _, m in ipairs(wo and wo:GetChildren() or {}) do
+                if m.Name == "Buried Treasure" and m:GetAttribute("XMarksTheSpotOwner") == LP.UserId then
+                    local pp = m:FindFirstChildWhichIsA("ProximityPrompt", true)
+                    if pp then
+                        firePrompt(pp)
+                        return true
+                    end
+                end
+            end
+            return promptByText({ "Buried Treasure" })
+        elseif stage == "Enemies" then
+            local en = workspace:FindFirstChild("Enemies")
+            for _, m in ipairs(en and en:GetChildren() or {}) do
+                if m.Name:find("Skeleton") and IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart") then
+                    local r = hrp()
+                    if r and (m.HumanoidRootPart.Position - r.Position).Magnitude < 300 then
+                        killMob(m, 60)
+                        return true
+                    end
+                end
+            end
+        elseif stage == "Tree" then
+            -- đánh lần lượt các cây trong Middle Town cho tới khi bản đồ rơi xuống
+            if ev and ev.MapDropped and os.clock() - ev.MapDropped.t < 120 then
+                return promptByText({ "Treasure Map" })
+            end
+            if not xTrees then
+                xTrees = {}
+                local r = hrp()
+                local town = workspace.Map:FindFirstChild("Town")
+                for _, d in ipairs(town and town:GetDescendants() or {}) do
+                    if d:IsA("Model") and d.Name == "Tree" then
+                        local okT, info = pcall(function()
+                            -- thân cây = phần thấp nhất không phải lá (Grass)
+                            local trunk, low
+                            for _, x in ipairs(d:GetDescendants()) do
+                                if x:IsA("BasePart") and x.Name ~= "Grass" and (not low or x.Position.Y < low) then
+                                    trunk, low = x, x.Position.Y
+                                end
+                            end
+                            if not d:FindFirstChild("Grass", true) then
+                                return nil
+                            end
+                            trunk = trunk or d:FindFirstChild("Grass", true)
+                            return { model = d, part = trunk, pos = trunk.Position }
+                        end)
+                        if okT and info then
+                            info.dist = r and (info.pos - r.Position).Magnitude or 0
+                            xTrees[#xTrees + 1] = info
+                        end
+                    end
+                end
+                table.sort(xTrees, function(a, b)
+                    return a.dist < b.dist
+                end)
+                rlog("  X Marks: tìm thấy " .. #xTrees .. " cây trong Town")
+            end
+            local tree = xTrees[xTreeIdx]
+            if tree then
+                c.note = (vi() and "đánh cây " or "hitting tree ") .. xTreeIdx .. "/" .. #xTrees
+                local sz = tree.part.Size
+                standAndHit(tree.pos, math.max(sz.X, sz.Z) / 2 + 3, 4, nil, function()
+                    return Settings[T_FULL] and not skipNow
+                end, tree.pos.Y)
+                xTreeHits += 1
+                if xTreeHits >= 2 then
+                    xTreeHits = 0
+                    xTreeIdx = xTreeIdx % #xTrees + 1
+                end
+                return true
+            end
+        end
+        return false
+    end
+
+    local function flyTo(pos, secs)
+        local t0 = os.clock()
+        while os.clock() - t0 < (secs or 20) and Settings[T_FULL] and not skipNow do
+            local r = hrp()
+            if r and (r.Position - pos).Magnitude < 6 then
+                return true
+            end
+            toTarget(CFrame.new(pos))
+            task.wait(0.1)
+        end
+        return false
+    end
+    local function evArgs(name, ev, maxAge)
+        local e = MEV[name] and MEV[name][ev]
+        if e and (not maxAge or os.clock() - e.t < maxAge) then
+            return e.args
+        end
+        return nil
+    end
+    local function sendInit(c, name)
+        if c.initSent then
+            return
+        end
+        c.initSent = true
+        local lm = loadedMoment(name)
+        if lm then
+            pcall(function()
+                lm:FireServer("Initialize")
+            end)
+        end
+    end
+
+    -- ===== The Thieving Monkey (Jungle): theo dấu chân -> khỉ chạy lên cây -> đánh cây/khỉ -> nhặt kính -> trả cho Adventurer =====
+    function STEP.monkeyStep(c)
+        local name = "The Thieving Monkey"
+        sendInit(c, name)
+        local hs = evArgs(name, "HatState")
+        if hs and hs[1] == true then
+            c.note = vi() and "trả kính cho Adventurer" or "returning glasses"
+            local npcs = workspace:FindFirstChild("NPCs")
+            local adv = npcs and npcs:FindFirstChild("Adventurer")
+            if adv then
+                flyTo(adv:GetPivot().Position + Vector3.new(0, 0, 4), 25)
+                local lm = loadedMoment(name)
+                if lm then
+                    local ok, res = pcall(function()
+                        return lm:InvokeServer("ReturnHat")
+                    end)
+                    rlog("  Monkey: ReturnHat -> " .. tostring(ok) .. " " .. tostring(res))
+                end
+                task.wait(2)
+                return true
+            end
+            return false
+        end
+        local drop = evArgs(name, "HatDropped", 300)
+        if drop then
+            c.note = vi() and "nhặt kính" or "picking up glasses"
+            if promptByText({ "Adventurer's Glasses" }) then
+                return true
+            end
+            if typeof(drop[1]) == "CFrame" then
+                flyTo(drop[1].Position + Vector3.new(0, 3, 0), 15)
+                return promptByText({ "Adventurer's Glasses" }) or true
+            end
+        end
+        local ret = evArgs(name, "MonkeyRetreat", 120)
+        if ret and typeof(ret[1]) == "Instance" and ret[1].Parent then
+            c.note = vi() and "đánh khỉ trên cây" or "hitting the monkey's tree"
+            hitThing(ret[1], 4)
+            return true
+        end
+        local fp = evArgs(name, "Footprints")
+        if fp and typeof(fp[1]) == "table" then
+            local list = {}
+            for k, cf in pairs(fp[1]) do
+                if typeof(cf) == "CFrame" then
+                    list[#list + 1] = { k = tostring(k), p = cf.Position }
+                end
+            end
+            table.sort(list, function(a, b)
+                local na, nb = tonumber(a.k:match("%d+")), tonumber(b.k:match("%d+"))
+                if na and nb then
+                    return na < nb
+                end
+                return a.k < b.k
+            end)
+            if #list > 0 then
+                -- dấu chân dẫn tới một cây to: đánh cây đó để lộ con khỉ
+                local last = list[#list].p
+                if not c.walked then
+                    c.walked = true
+                    for i, f in ipairs(list) do
+                        c.note = (vi() and "theo dấu chân " or "following footprints ") .. i .. "/" .. #list
+                        flyTo(f.p + Vector3.new(0, 3, 0), 10)
+                    end
+                end
+                local tree, td
+                for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+                    local pp = x:IsDescendantOf(workspace) and posOf(x)
+                    if pp and (pp - last).Magnitude < 80 and (not td or (pp - last).Magnitude < td) then
+                        tree, td = x, (pp - last).Magnitude
+                    end
+                end
+                if not tree then
+                    local jungle = workspace.Map:FindFirstChild("Jungle")
+                    for _, d in ipairs(jungle and jungle:GetDescendants() or {}) do
+                        if d:IsA("Model") and d.Name:lower():find("tree") then
+                            local pp = d:GetPivot().Position
+                            local dd = (Vector3.new(pp.X, last.Y, pp.Z) - last).Magnitude
+                            if dd < 60 and (not td or dd < td) then
+                                tree, td = d, dd
+                            end
+                        end
+                    end
+                end
+                if tree then
+                    c.note = (vi() and "đánh cây cuối dấu chân: " or "hitting tree at footprints end: ") .. tree.Name
+                    if not c.loggedTree then
+                        c.loggedTree = true
+                        rlog("  Monkey: dấu chân kết thúc gần " .. tree:GetFullName())
+                    end
+                    hitThing(tree, 4)
+                else
+                    flyTo(last + Vector3.new(0, 3, 0), 10)
+                    task.wait(0.5)
+                end
+                return true
+            end
+        end
+        c.note = vi() and "chờ dấu chân khỉ xuất hiện" or "waiting for monkey footprints"
+        return false
+    end
+
+    -- ===== Zipline Repair (Jungle): nhặt móc -> lên chỗ người kẹt -> ném móc vào đầu zipline =====
+    function STEP.ziplineStep(c)
+        local name = "Zipline Repair"
+        sendInit(c, name)
+        local su = evArgs(name, "Setup")
+        local ts = evArgs(name, "ToolState")
+        -- 1. nhặt móc
+        if not (ts and ts[1] == true) then
+            c.note = vi() and "nhặt móc" or "picking up hook"
+            if promptByText({ "Grappling Hook" }) then
+                task.wait(1)
+                return true
+            end
+            if su and typeof(su[1]) == "CFrame" then
+                flyTo(su[1].Position + Vector3.new(0, 3, 0), 20)
+                return promptByText({ "Grappling Hook" }) or true
+            end
+            return false
+        end
+        -- 2. cầm móc
+        local tool
+        pcall(function()
+            tool = LP.Character:FindFirstChildOfClass("Tool")
+            if not (tool and (tool.Name:find("Grappl") or tool.Name:find("Hook") or tool:GetAttribute("ZiplineTool") ~= nil)) then
+                tool = nil
+                for _, x in ipairs(KairoBP():GetChildren()) do
+                    if x:IsA("Tool") and (x.Name:find("Grappl") or x.Name:find("Hook") or x:GetAttribute("ZiplineTool") ~= nil) then
+                        LP.Character.Humanoid:EquipTool(x)
+                        tool = x
+                        break
+                    end
+                end
+            end
+        end)
+        local lm = loadedMoment(name)
+        if not (tool and lm) then
+            return false
+        end
+        local sp, tp = tool:GetAttribute("SourcePosition"), tool:GetAttribute("TargetPosition")
+        if not (typeof(sp) == "Vector3" and typeof(tp) == "Vector3") then
+            return false
+        end
+        -- 3. như game thật: đứng trên một trạm zipline, tính đường ném vòng cung sang trạm kia rồi gửi "Throw"
+        --    (lần nào hỏng thì đổi trạm / độ cao đứng)
+        c.fails = c.fails or 0
+        local useSrc = (math.floor(c.fails / 2) % 2) == 0
+        local station, far = (useSrc and sp or tp), (useSrc and tp or sp)
+        local stand = station + Vector3.new(0, ({ 4, 7, 2, 10 })[(math.floor(c.fails / 4) % 4) + 1], 0)
+        c.note = vi() and "ném móc sửa zipline" or "throwing hook"
+        flyTo(stand, 20)
+        for _ = 1, 15 do
+            toTarget(CFrame.lookAt(stand, Vector3.new(far.X, stand.Y, far.Z)))
+            task.wait(0.1)
+        end
+        local r2 = hrp()
+        if not r2 then
+            return true
+        end
+        local ok, res = pcall(function()
+            local arc = require(RS.Util.Trajectory).getArcAim(r2.Position, far)
+            return lm:InvokeServer("Throw", tool.Name, arc)
+        end)
+        local desc = tostring(res)
+        if ok and type(res) == "table" then
+            desc = tostring(res.Type) .. " " .. tostring(res.Message or "")
+        end
+        rlog(("  Zipline: ném móc tới (%d,%d,%d) -> %s %s"):format(far.X, far.Y, far.Z, tostring(ok), desc))
+        if ok and type(res) == "table" and res.Type == "ImpactData" then
+            task.wait(3)
+            return true
+        end
+        c.fails += 1
+        local t1 = os.clock()
+        while os.clock() - t1 < 1.5 do
+            toTarget(CFrame.new(r2.Position))
+            task.wait(0.1)
+        end
+        return true
+    end
+
+    -- ===== tiện ích chung cho các bí mật =====
+    local NPC_POS = getgenv().KairoNpcPosCache or {}
+    getgenv().KairoNpcPosCache = NPC_POS
+    local function findNpc(name)
+        for _, root in ipairs({ workspace:FindFirstChild("NPCs"), RS:FindFirstChild("NPCs") }) do
+            local n = root and root:FindFirstChild(name)
+            if n then
+                local ok, p = pcall(function()
+                    return n:GetPivot().Position
+                end)
+                if ok and p then
+                    NPC_POS[name] = p -- nhớ vị trí: lúc NPC chưa nạp (ở xa) vẫn biết đường bay tới
+                    return n, p
+                end
+            end
+        end
+        -- NPC ở xa chưa nạp: lấy vị trí từ danh sách NPC của game (GuideModule) để vẫn bay tới được, rồi xin game nạp khu đó
+        if not NPC_POS[name] then
+            pcall(function()
+                local low = name:lower()
+                for _, e in pairs(require(RS.GuideModule).Data.NPCList) do
+                    if type(e) == "table" and typeof(e.Position) == "Vector3" and tostring(e.NPCName or ""):lower() == low then
+                        NPC_POS[name] = e.Position
+                        break
+                    end
+                end
+            end)
+        end
+        local p = NPC_POS[name]
+        if p then
+            task.spawn(pcall, function()
+                LP:RequestStreamAroundAsync(p, 3)
+            end)
+        end
+        return nil, p
+    end
+    -- nói chuyện với NPC giống chọn lựa chọn trong hội thoại: gọi đúng lệnh của bí mật khi đứng cạnh NPC
+    local function talkAndFire(c, npcName, momentName, ...)
+        local _, pos = findNpc(npcName)
+        if pos then
+            flyTo(pos + Vector3.new(0, 2, 4), 30)
+        end
+        local lm = loadedMoment(momentName)
+        if lm then
+            local args = table.pack(...)
+            pcall(function()
+                lm:FireServer(table.unpack(args, 1, args.n))
+            end)
+            rlog(("  %s: nói chuyện %s -> %s"):format(momentName, npcName, tostring(args[1])))
+            task.wait(1.5)
+            return true
+        end
+        return false
+    end
+    -- quái của riêng mình do bí mật tạo ra (game gắn thuộc tính LocalEnemy = tên người chơi)
+    local function killMyEnemies(center, radius)
+        local en = workspace:FindFirstChild("Enemies")
+        local best, bd
+        for _, root in ipairs({ en, RS }) do
+            for _, m in ipairs(root and root:GetChildren() or {}) do
+                -- bỏ qua tù nhân của Escape from Alcatraz (phải "chặn" trước mới đánh được, do bí mật đó tự lo)
+                if m:IsA("Model") and m:GetAttribute("LocalEnemy") == LP.Name and m:GetAttribute("EscapeKey") == nil and IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart") then
+                    local d = (m.HumanoidRootPart.Position - center).Magnitude
+                    if d < (radius or 600) and (not bd or d < bd) then
+                        best, bd = m, d
+                    end
+                end
+            end
+        end
+        if best then
+            rlog("  đánh quái của bí mật: " .. best.Name)
+            killMob(best, 90)
+            return true
+        end
+        return false
+    end
+    local function momentObj(name)
+        return loadedMoment(name)
+    end
+
+    -- ===== King's Apprentice (Colosseum): nói với Emperor -> vào vòng tròn đấu -> hạ các đợt Gladiator -> báo lại Emperor =====
+    function STEP.kingsStep(c)
+        local name = "King's Apprentice"
+        local lm = momentObj(name)
+        if lm and lm.Progress == 1 then
+            c.note = vi() and "báo lại Emperor" or "reporting to Emperor"
+            return talkAndFire(c, "Colosseum Emperor", name, "Report")
+        end
+        if killMyEnemies(ISL["Colosseum"], 700) then
+            c.note = vi() and "đánh Gladiator" or "fighting gladiators"
+            return true
+        end
+        if evArgs(name, "MatchStarted", 300) and not evArgs(name, "MatchWon", 300) then
+            c.note = vi() and "chờ đợt Gladiator tiếp theo" or "waiting next wave"
+            task.wait(1)
+            return true
+        end
+        if not c.talked then
+            c.talked = true
+            c.note = vi() and "nói chuyện Colosseum Emperor" or "talking to Colosseum Emperor"
+            return talkAndFire(c, "Colosseum Emperor", name, "Interact")
+        end
+        local vis = workspace:FindFirstChild(name)
+        local hb = vis and vis:FindFirstChild("StartMatchHitbox", true)
+        if hb then
+            c.note = vi() and "đứng trong vòng tròn đấu, chờ trận bắt đầu" or "standing in the arena circle"
+            local stand = CFrame.new(hb.Position + Vector3.new(0, 3, 0))
+            for _ = 1, 30 do
+                toTarget(stand)
+                task.wait(0.1)
+            end
+            -- game chỉ tự gửi StartMatch 1 lần; nếu server chưa bắt đầu trận thì gửi lại khi đang đứng yên trong vòng
+            if not evArgs(name, "MatchStarted", 300) and os.clock() - (c.lastStart or 0) > 6 then
+                c.lastStart = os.clock()
+                c.starts = (c.starts or 0) + 1
+                local lm2 = loadedMoment(name)
+                if lm2 then
+                    pcall(function()
+                        lm2:FireServer("StartMatch")
+                    end)
+                    rlog("  King's: gửi lại StartMatch lần " .. c.starts)
+                end
+                if c.starts % 4 == 0 then
+                    c.talked = false -- thử nói chuyện lại với Emperor
+                end
+            end
+            return true
+        end
+        c.talked = false
+        return false
+    end
+
+    -- ===== Fortress Flagpole (Marine Fortress): nói với Parlus -> lấy dây -> kéo cờ =====
+    function STEP.flagStep(c)
+        local name = "Fortress Flagpole"
+        sendInit(c, name)
+        local su = evArgs(name, "Setup")
+        local started = evArgs(name, "Started") or (su and (su[3] == true or typeof(su[2]) == "CFrame"))
+        local rope = evArgs(name, "RopeTaken") or (su and su[4] == true)
+        if not started then
+            c.note = vi() and "nói chuyện Parlus" or "talking to Parlus"
+            return talkAndFire(c, "Parlus", name, "Start")
+        end
+        if not rope then
+            local st = evArgs(name, "Started")
+            local cf = (st and typeof(st[1]) == "CFrame" and st[1]) or (su and typeof(su[2]) == "CFrame" and su[2])
+            if cf then
+                c.note = vi() and "lấy dây thừng" or "taking the rope"
+                flyTo(cf.Position + Vector3.new(0, 2, 0), 30)
+                for _ = 1, 15 do
+                    toTarget(cf + Vector3.new(0, 2, 0))
+                    task.wait(0.1)
+                end
+                return true
+            end
+            return false
+        end
+        c.note = vi() and "kéo cờ" or "raising the flag"
+        if promptByText({ "Raise the Flag", "Flagpole" }) then
+            return true
+        end
+        if su and typeof(su[1]) == "CFrame" then
+            flyTo(su[1].Position + Vector3.new(0, 3, 0), 20)
+            return promptByText({ "Raise the Flag", "Flagpole" }) or true
+        end
+        return false
+    end
+
+    -- ===== Archaeologist's Tablet (Desert): đánh mỗi cột đá 3 lần =====
+    function STEP.tabletStep(c)
+        local name = "Archaeologist's Tablet"
+        local root = workspace:FindFirstChild(name)
+        local pillars = root and root:FindFirstChild("Pillars")
+        if not pillars then
+            c.note = vi() and "chờ cột đá hiện ra" or "waiting for pillars"
+            return false
+        end
+        local list = {}
+        for _, pl in ipairs(pillars:GetChildren()) do
+            if (pl:GetAttribute("NumHits") or 0) < 3 then
+                list[#list + 1] = pl
+            end
+        end
+        table.sort(list, function(a, b)
+            local na, nb = tonumber(a.Name:match("%d+")) or 0, tonumber(b.Name:match("%d+")) or 0
+            return na < nb
+        end)
+        local pl = list[1]
+        if pl then
+            c.note = (vi() and "đánh cột " or "hitting pillar ") .. pl.Name .. " (" .. tostring(pl:GetAttribute("NumHits") or 0) .. "/3)"
+            hitThing(pl:FindFirstChild("Stone") or pl, 4)
+            return true
+        end
+        c.note = vi() and "đã đánh đủ, chờ hoàn thành" or "all pillars hit, waiting"
+        return false
+    end
+
+    -- ===== Breaking the Ice (Frozen Village): đập vỡ tảng băng =====
+    function STEP.iceStep(c)
+        local name = "Breaking the Ice"
+        sendInit(c, name)
+        local ice
+        for _, d in ipairs(workspace:GetChildren()) do
+            if d:IsA("Model") and d.Name == "Iceberg" then
+                ice = d
+            end
+        end
+        if ice then
+            c.note = vi() and "đập tảng băng" or "breaking the iceberg"
+            hitThing(ice, 5)
+            return true
+        end
+        -- chưa có tảng băng: server chỉ dựng khi người chơi tới gần chỗ của nó -> bay tới rồi gửi Init lại
+        local tpl
+        pcall(function()
+            tpl = RS.BonusMoments[name]:FindFirstChild("Iceberg")
+        end)
+        if tpl then
+            local p = tpl:GetPivot().Position
+            c.note = vi() and "tới chỗ tảng băng" or "going to the iceberg"
+            flyTo(p + Vector3.new(0, 15, 0), 25)
+            if os.clock() - (c.lastInit or 0) > 8 then
+                c.lastInit = os.clock()
+                local lm = loadedMoment(name)
+                if lm then
+                    pcall(function()
+                        lm:FireServer("Init")
+                    end)
+                    rlog(("  Breaking the Ice: tới (%d,%d,%d), gửi Init"):format(p.X, p.Y, p.Z))
+                end
+            end
+            task.wait(1)
+            return true
+        end
+        c.note = vi() and "chờ tảng băng" or "waiting for the iceberg"
+        return false
+    end
+
+    -- ===== Beyond the Bubble (Underwater City): tới rương bị nguyền (CursedChest) là tự mở =====
+    function STEP.bubbleStep(c)
+        -- rương bị nguyền mở ra sẽ thả quái: đánh hết quái quanh rương / quái của mình
+        local near = c.chestPos or ISL["Underwater City"]
+        if killMyEnemies(near, 300) then
+            c.note = vi() and "đánh quái của rương" or "fighting chest guards"
+            return true
+        end
+        if c.chestPos then
+            local en = workspace:FindFirstChild("Enemies")
+            for _, m in ipairs(en and en:GetChildren() or {}) do
+                local r = m:FindFirstChild("HumanoidRootPart")
+                if r and IsMobAlive(m) and (r.Position - c.chestPos).Magnitude < 250 then
+                    c.note = (vi() and "đánh " or "fighting ") .. m.Name
+                    rlog("  Bubble: đánh quái quanh rương: " .. m.Name)
+                    killMob(m, 90)
+                    return true
+                end
+            end
+        end
+        for _, x in ipairs(CS:GetTagged("CursedChest")) do
+            if x:IsDescendantOf(workspace) then
+                local p = posOf(x)
+                if p then
+                    c.chestPos = p
+                    c.note = vi() and "mở rương bị nguyền" or "opening cursed chest"
+                    -- đứng sát cạnh rương, ngang mặt đất (game tự gửi OpenChest khi đứng trong 10m)
+                    for _ = 1, 40 do
+                        toTarget(CFrame.new(p + Vector3.new(0, 1, 5), p))
+                        task.wait(0.1)
+                    end
+                    return true
+                end
+            end
+        end
+        c.note = vi() and "chờ rương xuất hiện" or "waiting for chest"
+        return false
+    end
+
+    local function nearestTagged(center, radius, filter)
+        local best, bd
+        for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+            if x:IsDescendantOf(workspace) and not excluded(x) and (not filter or filter(x)) then
+                local p = posOf(x)
+                if p and (p - center).Magnitude < radius and (not bd or (p - center).Magnitude < bd) then
+                    best, bd = x, (p - center).Magnitude
+                end
+            end
+        end
+        return best
+    end
+
+    -- ===== Legendary Creator Statues (Colosseum): mỗi tượng chỉ nhận 1 loại sức mạnh -> thử lần lượt Võ/Kiếm/Trái/Súng =====
+    -- tên bệ = loại sức mạnh cần dùng (Map.Colosseum.PodiumModels.<Melee/Sword/Fruit/Gun>, ô đánh = PodiumTouchBox)
+    local PODIUM_WEAPON = { Melee = "Melee", Sword = "Sword", Fruit = "Blox Fruit", ["Demon Fruit"] = "Blox Fruit", Gun = "Gun" }
+    local litPodium = {}
+    -- thiếu loại vũ khí: lấy từ kho đồ trước, không có thì mua món rẻ nhất ở Sea 1
+    local ensured = {}
+    local function ensureWeapon(wt)
+        if NameWeapon(wt) then
+            return true
+        end
+        if ensured[wt] and os.clock() - ensured[wt] < 120 then
+            return false
+        end
+        ensured[wt] = os.clock()
+        local CF = RS.Remotes.CommF_
+        local invType = (wt == "Gun" and "Gun") or (wt == "Sword" and "Sword") or nil
+        if invType then
+            local ok, inv = pcall(function()
+                return CF:InvokeServer("getInventory")
+            end)
+            if ok and type(inv) == "table" then
+                for _, it in pairs(inv) do
+                    if type(it) == "table" and it.Type == invType and it.Name then
+                        pcall(function()
+                            CF:InvokeServer("LoadItem", it.Name)
+                        end)
+                        task.wait(0.5)
+                        if NameWeapon(wt) then
+                            rlog("  lấy " .. it.Name .. " từ kho đồ")
+                            return true
+                        end
+                    end
+                end
+            end
+            local shop = wt == "Gun" and { "Slingshot", "Musket", "Flintlock" } or { "Katana", "Cutlass" }
+            for _, item in ipairs(shop) do
+                local okB, r = pcall(function()
+                    return CF:InvokeServer("BuyItem", item)
+                end)
+                rlog(("  mua %s -> %s %s"):format(item, tostring(okB), tostring(r)))
+                task.wait(0.8)
+                if NameWeapon(wt) then
+                    return true
+                end
+                pcall(function()
+                    CF:InvokeServer("LoadItem", item)
+                end)
+                task.wait(0.5)
+                if NameWeapon(wt) then
+                    return true
+                end
+            end
+        end
+        return NameWeapon(wt) ~= nil
+    end
+    function STEP.statuesStep(c)
+        local name = "Legendary Creator Statues"
+        local ev = MEV[name]
+        if ev and ev.PodiumLit and ev.PodiumLit.t ~= c.lastLitT then
+            c.lastLitT = ev.PodiumLit.t
+            local inst = ev.PodiumLit.args[1]
+            if typeof(inst) == "Instance" then
+                local m = inst:FindFirstAncestorOfClass("Model") or inst
+                litPodium[inst] = true
+                litPodium[m] = true
+                rlog("  Statues: bệ sáng: " .. inst:GetFullName())
+            end
+        end
+        local podiums = {}
+        for _, m in ipairs(CS:GetTagged("Podium")) do
+            if m:IsDescendantOf(workspace) then
+                podiums[#podiums + 1] = m
+            end
+        end
+        if #podiums == 0 then
+            pcall(function()
+                for _, m in ipairs(workspace.Map.Colosseum.PodiumModels:GetChildren()) do
+                    podiums[#podiums + 1] = m
+                end
+            end)
+        end
+        -- đánh bệ dễ trước (Võ, Kiếm, Súng, Trái); bệ nào đánh nhiều lần chưa ăn thì xoay sang bệ khác
+        local PRI = { Melee = 1, Sword = 2, Gun = 3, Fruit = 4 }
+        c.tries = c.tries or {}
+        table.sort(podiums, function(a, b)
+            local ta, tb = c.tries[a] or 0, c.tries[b] or 0
+            if ta ~= tb then
+                return ta < tb
+            end
+            return (PRI[a.Name] or 9) < (PRI[b.Name] or 9)
+        end)
+        if not c.diag2 then
+            c.diag2 = true
+            local names = {}
+            for _, m in ipairs(podiums) do
+                names[#names + 1] = m.Name
+            end
+            rlog("  Statues: các bệ: " .. table.concat(names, ", "))
+        end
+        for _, m in ipairs(podiums) do
+            local box = m:FindFirstChild("PodiumTouchBox", true)
+            if not litPodium[m] and not (box and litPodium[box]) then
+                local wt = PODIUM_WEAPON[m.Name]
+                if not wt then
+                    -- tên lạ: thử lần lượt các loại
+                    c.w = c.w or {}
+                    c.w[m] = (c.w[m] or 0) % #WEAPONS + 1
+                    wt = WEAPONS[c.w[m]]
+                end
+                c.skip = c.skip or {}
+                if not c.skip[m] and not ensureWeapon(wt) then
+                    -- trái ác quỷ không tự mua (ăn trái mới sẽ mất trái đang dùng) -> bỏ qua bệ này
+                    c.skip[m] = true
+                    rlog(("  Statues: không có vũ khí loại %s cho bệ %s - bỏ qua"):format(wt, m.Name))
+                end
+                if not c.skip[m] then
+                    c.tries[m] = (c.tries[m] or 0) + 1
+                    c.note = (vi() and "bệ %s: đánh bằng %s (lần %d)" or "podium %s: hitting with %s (try %d)"):format(m.Name, wt, c.tries[m])
+                    if c.tries[m] == 1 then
+                        local tgt = box or m
+                        local sz = sizeOf(tgt)
+                        rlog(("  Statues: đánh bệ %s bằng %s, ô đánh %s cỡ (%d,%d,%d)"):format(m.Name, wt, tgt:GetFullName(), sz.X, sz.Y, sz.Z))
+                    end
+                    -- đứng sát ô đánh (ô có thể rất to -> không đứng xa theo kích thước)
+                    local tgt = box or m
+                    local p = posOf(tgt)
+                    if p and wt == "Blox Fruit" then
+                        -- trái ác quỷ: dùng đòn M1 của trái bắn thẳng vào bệ (như Kairo đánh boss trên biển), thêm chiêu Z
+                        local stand = p + Vector3.new(0, 2, 12)
+                        local t0 = os.clock()
+                        while os.clock() - t0 < 6 and Settings[T_FULL] and not skipNow do
+                            toTarget(CFrame.lookAt(stand, p))
+                            pcall(function()
+                                getgenv().UseFruitM1Boat(tgt)
+                            end)
+                            c.keysUsed = c.keysUsed or {}
+                            for i, k in ipairs({ Enum.KeyCode.Z, Enum.KeyCode.X, Enum.KeyCode.C }) do
+                                if os.clock() - t0 > i * 1.5 and not c.keysUsed[k] then
+                                    c.keysUsed[k] = true
+                                    pcall(function()
+                                        local cam = workspace.CurrentCamera
+                                        cam.CFrame = CFrame.lookAt(cam.CFrame.Position, p)
+                                        VIM:SendKeyEvent(true, k, false, game)
+                                        task.wait(0.1)
+                                        VIM:SendKeyEvent(false, k, false, game)
+                                    end)
+                                end
+                            end
+                            task.wait(0.25)
+                        end
+                        c.keysUsed = nil
+                    elseif p then
+                        standAndHit(p, 4, 5, wt, function()
+                            return Settings[T_FULL] and not skipNow
+                        end, p.Y)
+                    end
+                    return true
+                end
+            end
+        end
+        c.note = vi() and "đã thắp đủ bệ, chờ hoàn thành" or "all podiums lit"
+        return false
+    end
+
+    -- ===== Fountain Pipe Repair (Fountain City): xoay 9 đoạn ống nước cho thẳng hàng -> thuyền được phóng =====
+    -- mỗi cú đánh xoay ống 1 nấc; game báo PipeHit(ống, độ lệch còn lại, số lần, số ống đã đúng, tổng) -> ống lệch 0 là xong
+    function STEP.pipeStep(c)
+        local name = "Fountain Pipe Repair"
+        local nodes = workspace:FindFirstChild("_WorldOrigin") and workspace._WorldOrigin:FindFirstChild("FountainPipeNodes")
+        if not nodes then
+            c.note = vi() and "chưa thấy ống nước" or "pipes not loaded"
+            return false
+        end
+        c.off = c.off or {}
+        -- đọc kết quả cú đánh gần nhất
+        local ph = MEV[name] and MEV[name].PipeHit
+        if ph and ph.t ~= c.lastHitT then
+            c.lastHitT = ph.t
+            local a = ph.args
+            if type(a[1]) == "string" then
+                c.off[a[1]] = a[2]
+            end
+            if type(a[4]) == "number" and type(a[5]) == "number" then
+                c.fixed, c.total = a[4], a[5]
+            end
+        end
+        if c.total and c.fixed and c.fixed >= c.total then
+            -- đủ ống: thuyền hiện ra ở đài phun -> phải NGỒI lên ghế thuyền (chạm ghế) thì game mới phóng thuyền và hoàn thành
+            c.allAt = c.allAt or os.clock()
+            local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            if hum and hum.SeatPart then
+                -- đã ngồi: để game tự lo phần phóng thuyền, không kéo nhân vật đi
+                c.note = vi() and "đang ngồi thuyền, chờ phóng" or "seated, waiting for launch"
+                if not c.loggedSeated then
+                    c.loggedSeated = true
+                    rlog("  Fountain Pipe Repair: đã ngồi lên thuyền " .. hum.SeatPart:GetFullName())
+                end
+                task.wait(1)
+                return true
+            end
+            -- mã game: thuyền "Grand Brigade" do client tạo, có ghế giả "FakeVehicleSeat" (Part thường, không phải Seat).
+            -- CHẠM ghế giả (sau khi thuyền lớn hết cỡ) -> game gửi TurnIn -> server tạo thuyền thật và cho ngồi rồi phóng
+            local fake = c.fakeSeat
+            if not (fake and fake.Parent) then
+                fake = nil
+                local boat = workspace:FindFirstChild("Grand Brigade")
+                fake = boat and boat:FindFirstChild("FakeVehicleSeat", true)
+                if not fake then
+                    for _, d in ipairs(workspace:GetChildren()) do
+                        local f = d:IsA("Model") and d:FindFirstChild("FakeVehicleSeat")
+                        if f then
+                            fake = f
+                            break
+                        end
+                    end
+                end
+                c.fakeSeat = fake
+            end
+            if fake and fake:IsA("BasePart") then
+                if not c.loggedFake then
+                    c.loggedFake = true
+                    rlog(("  Fountain Pipe Repair: thấy ghế giả của thuyền %s tại %s -> đứng lên để chạm ghế"):format(
+                        fake:GetFullName(), tostring(fake.Position)))
+                end
+                c.note = vi() and "chạm ghế thuyền để phóng" or "touching the boat seat to launch"
+                local r = hrp()
+                if r then
+                    if (r.Position - fake.Position).Magnitude > 30 then
+                        flyTo(fake.Position + Vector3.new(0, 4, 0), 10)
+                    end
+                    pcall(function()
+                        r.CFrame = fake.CFrame + Vector3.new(0, 2.5, 0)
+                    end)
+                    pcall(function()
+                        for _, part in ipairs(LP.Character:GetChildren()) do
+                            if part:IsA("BasePart") then
+                                firetouchinterest(part, fake, 0)
+                                firetouchinterest(part, fake, 1)
+                            end
+                        end
+                    end)
+                end
+                c.fakeTries = (c.fakeTries or 0) + 1
+                if c.fakeTries % 10 == 0 then
+                    rlog(("  Fountain Pipe Repair: đã chạm ghế %d lần mà chưa phóng (thuyền đang lớn dần hoặc nhân vật đang biến hình?)"):format(c.fakeTries))
+                end
+                task.wait(1)
+                return true
+            end
+            if os.clock() - c.allAt > 3 then
+                local center = nodes:GetPivot().Position
+                local best, bd
+                for _, d in ipairs(workspace:GetDescendants()) do
+                    if (d:IsA("VehicleSeat") or d:IsA("Seat")) and not d.Occupant then
+                        local dist = (d.Position - center).Magnitude
+                        local m = d:FindFirstAncestorOfClass("Model")
+                        local nm = m and m.Name:lower() or ""
+                        local score = dist - ((nm:find("boat") or nm:find("brig") or nm:find("ship") or d:IsA("VehicleSeat")) and 200 or 0)
+                        if dist < 400 and (not bd or score < bd) then
+                            best, bd = d, score
+                        end
+                    end
+                end
+                if best then
+                    if c.seatTarget ~= best then
+                        c.seatTarget = best
+                        rlog("  Fountain Pipe Repair: ngồi lên thuyền để phóng: " .. best:GetFullName())
+                    end
+                    c.note = vi() and "lên ngồi thuyền để phóng" or "boarding the boat"
+                    flyTo(best.Position + Vector3.new(0, 3, 0), 10)
+                    local r = hrp()
+                    if r then
+                        pcall(function()
+                            r.CFrame = best.CFrame + Vector3.new(0, 2, 0)
+                        end)
+                        pcall(function()
+                            for _, part in ipairs(LP.Character:GetChildren()) do
+                                if part:IsA("BasePart") then
+                                    firetouchinterest(part, best, 0)
+                                    firetouchinterest(part, best, 1)
+                                end
+                            end
+                        end)
+                        pcall(function()
+                            best:Sit(hum)
+                        end)
+                    end
+                    task.wait(1.5)
+                    return true
+                elseif not c.loggedNoSeat then
+                    c.loggedNoSeat = true
+                    rlog("  Fountain Pipe Repair: chưa thấy ghế thuyền quanh đài phun")
+                end
+            end
+            c.note = vi() and "đã sửa đủ ống, chờ thuyền" or "all pipes fixed, waiting for the boat"
+            if os.clock() - c.allAt > 45 and not c.turnIn then
+                c.turnIn = true
+                local lm = loadedMoment(name)
+                local ok, r = pcall(function()
+                    return lm and lm:InvokeServer("TurnIn")
+                end)
+                rlog(("  Fountain Pipe Repair: TurnIn -> %s %s"):format(tostring(ok), tostring(r)))
+            end
+            task.wait(1)
+            return true
+        end
+        local pick
+        for _, d in ipairs(nodes:GetDescendants()) do
+            local id = d:IsA("BasePart") and d:GetAttribute("FountainPipeRepairId")
+            if id and d.Name ~= "Omnidirectional" and c.off[id] ~= 0 and (c.tries == nil or (c.tries[id] or 0) < 6) then
+                pick = pick or d
+                if CS:HasTag(d, "M1HitRegistry") then
+                    pick = d
+                    break
+                end
+            end
+        end
+        if not pick then
+            c.note = vi() and "chờ ống nước hỏng (bí mật chưa mở)" or "waiting for broken pipes"
+            return false
+        end
+        local id = pick:GetAttribute("FountainPipeRepairId")
+        c.tries = c.tries or {}
+        c.tries[id] = (c.tries[id] or 0) + 1
+        c.note = ("%s %s (%s/%s)"):format(vi() and "xoay ống" or "turning pipe", tostring(id), tostring(c.fixed or 0), tostring(c.total or 9))
+        hitThing(pick, 1)
+        task.wait(0.6)
+        return true
+    end
+
+    -- ===== Windmill Maintenance (Pirate Village): cắt dây quấn cối xay gió =====
+    function STEP.windmillStep(c)
+        local rig
+        pcall(function()
+            rig = workspace.Map:FindFirstChild("Pirate"):FindFirstChild("WindmillRig", true)
+        end)
+        if not rig then
+            c.note = vi() and "chưa thấy cối xay gió" or "windmill not loaded"
+            return false
+        end
+        -- dây quấn = các khối tên "Rope1A/Rope1B..." trong mô hình cối xay (không phải "Ropes");
+        -- dây đã cắt thì game làm trong suốt -> bỏ qua. Mỗi dây đánh tối đa 10 lần rồi đổi dây khác.
+        c.ropeHits = c.ropeHits or {}
+        local groups, order = {}, {}
+        for _, d in ipairs(rig:GetDescendants()) do
+            if d:IsA("BasePart") and d.Name ~= "Ropes" and d.Name:find("Rope") and d.Transparency < 0.99 then
+                local base = d.Name:gsub("%.%d+$", "")
+                base = base:match("^(.+%d)[AB]$") or base
+                if not groups[base] then
+                    groups[base] = {}
+                    order[#order + 1] = base
+                end
+                table.insert(groups[base], d)
+            end
+        end
+        table.sort(order, function(a1, a2)
+            return (c.ropeHits[a1] or 0) < (c.ropeHits[a2] or 0)
+        end)
+        if not c.loggedRopes then
+            c.loggedRopes = true
+            rlog(("  Windmill: còn %d dây chưa cắt: %s"):format(#order, table.concat(order, ", ")))
+        end
+        local base = order[1]
+        if base then
+            local part = groups[base][1]
+            -- ưu tiên khối có thẻ đánh được của game
+            for _, pt in ipairs(groups[base]) do
+                if CS:HasTag(pt, "M1HitRegistry") or (pt.Parent and CS:HasTag(pt.Parent, "M1HitRegistry")) then
+                    part = pt
+                end
+            end
+            c.ropeHits[base] = (c.ropeHits[base] or 0) + 1
+            if c.ropeHits[base] == 1 or c.ropeHits[base] % 10 == 0 then
+                rlog(("  Windmill: cắt dây %s (lần %d, còn %d dây)"):format(base, c.ropeHits[base], #order))
+            end
+            c.note = (vi() and "cắt dây bằng kiếm: " or "cutting rope with sword: ") .. base .. " (" .. #order .. ")"
+            -- game báo "You need a sword to cut the rigging!": phải cầm KIẾM
+            if not NameWeapon("Sword") then
+                if not c.loggedNoSword then
+                    c.loggedNoSword = true
+                    rlog("  Windmill: không có kiếm trong túi -> không cắt được dây, bỏ qua")
+                end
+                return false
+            end
+            hitThing(part, 2, "Sword")
+            return true
+        end
+        if evArgs("Windmill Maintenance", "Tangled", 600) then
+            c.note = vi() and "đã cắt hết dây, chờ game xác nhận" or "all ropes cut, waiting"
+            task.wait(1)
+            return true
+        end
+        c.note = vi() and "chờ dây quấn vào cối xay" or "waiting for tangled ropes"
+        return false
+    end
+
+    -- ===== Don Megalo (Prison): lấy chìa khoá -> mở cổng -> lấy áo choàng -> hạ tên bảo vệ =====
+    function STEP.megaloStep(c)
+        local name = "Don Megalo"
+        sendInit(c, name)
+        -- bảo vệ xuất hiện: chờ hắn đi tới, tự "đọc xong" hội thoại (BouncerReady) rồi mới đánh
+        local bev = evArgs(name, "Bouncer", 300)
+        if bev and not c.bouncerReady and not evArgs(name, "BouncerDown", 300) then
+            c.note = vi() and "chờ bảo vệ tới" or "waiting for the bouncer"
+            c.bouncerSeen = c.bouncerSeen or os.clock()
+            if evArgs(name, "BouncerArrived", 300) or os.clock() - c.bouncerSeen > 12 then
+                c.bouncerReady = true
+                task.wait(1.5)
+                pcall(function()
+                    require(RS.DialogueController).close()
+                end)
+                local lm = loadedMoment(name)
+                if lm then
+                    pcall(function()
+                        lm:FireServer("BouncerReady")
+                    end)
+                    rlog("  Don Megalo: tự đóng hội thoại + BouncerReady")
+                end
+            end
+            task.wait(0.5)
+            return true
+        end
+        if c.bouncerReady and not evArgs(name, "BouncerDown", 300) then
+            local guard = bev and typeof(bev[1]) == "Instance" and bev[1]
+            if guard and guard.Parent and IsMobAlive(guard) then
+                c.note = (vi() and "đánh " or "fighting ") .. guard.Name
+                killMob(guard, 90)
+                return true
+            end
+            if killMyEnemies(ISL["Prison"], 700) then
+                return true
+            end
+        end
+        for _, t in ipairs({ "Cell Block Key", "Office Gate", "Don Megalo's Coat" }) do
+            if promptByText({ t }) then
+                c.note = (vi() and "bấm: " or "pressing: ") .. t
+                -- áo choàng: sau khi đánh nhau game cần một lúc mới cho lấy -> bấm thưa hơn
+                task.wait(t == "Don Megalo's Coat" and 5 or 1)
+                return true
+            end
+        end
+        c.note = vi() and "tìm chìa khoá / cổng / áo choàng" or "looking for key / gate / coat"
+        return false
+    end
+
+    -- ===== Escape from Alcatraz (Prison): chặn tù nhân bỏ trốn -> đánh bại =====
+    function STEP.alcatrazStep(c)
+        local name = "Escape from Alcatraz"
+        local en = workspace:FindFirstChild("Enemies")
+        c.provoked = c.provoked or {}
+        for _, m in ipairs(en and en:GetChildren() or {}) do
+            local key = m:GetAttribute("EscapeKey")
+            if key and m:GetAttribute("LocalEnemy") == LP.Name and IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart") then
+                if not c.provoked[key] then
+                    c.provoked[key] = true
+                    c.note = (vi() and "chặn tù nhân: " or "confronting prisoner: ") .. tostring(key)
+                    flyTo(m.HumanoidRootPart.Position + Vector3.new(0, 3, 6), 20)
+                    local lm = loadedMoment(name)
+                    if lm then
+                        local ok, r = pcall(function()
+                            return lm:InvokeServer("Provoke", key)
+                        end)
+                        rlog("  Alcatraz: Provoke " .. tostring(key) .. " -> " .. tostring(ok) .. " " .. tostring(r))
+                    end
+                end
+                c.note = (vi() and "đánh tù nhân: " or "fighting prisoner: ") .. tostring(key)
+                killMob(m, 90)
+                return true
+            end
+        end
+        if killMyEnemies(ISL["Prison"], 900) then
+            return true
+        end
+        c.note = vi() and "chờ tù nhân bỏ trốn" or "waiting for escaping prisoners"
+        return false
+    end
+
+    -- ===== Prickly Harvest (Desert): nhận việc Desert Merchant -> hái 10 cánh hoa xương rồng -> trả =====
+    function STEP.pricklyStep(c)
+        local name = "Prickly Harvest"
+        local lm = loadedMoment(name)
+        if killMyEnemies(ISL["Desert"], 700) then
+            c.note = vi() and "đánh bọn cướp" or "fighting bandits"
+            return true
+        end
+        local up = evArgs(name, "UpdateProgress")
+        local count = up and tonumber(up[1]) or 0
+        -- game không gửi UpdateProgress khi hái -> tự đếm số lần CactusHarvested từ lúc nhận việc
+        local hv = MEV[name] and MEV[name].CactusHarvested
+        -- chạy lại sau khi bị tạm bỏ qua: game vẫn đang bật việc hái (SetActive=true) -> coi như đã nhận việc
+        local sa = evArgs(name, "SetActive")
+        if not c.state and sa and sa[1] == true and getgenv().KairoPricklyBase then
+            c.state = "StartQuest"
+            c.harvBase = getgenv().KairoPricklyBase
+        end
+        if c.state == "StartQuest" and c.harvBase == nil then
+            c.harvBase = hv and hv.n or 0
+            getgenv().KairoPricklyBase = c.harvBase
+        end
+        local harvN = (hv and hv.n or 0) - (c.harvBase or (hv and hv.n or 0))
+        local got = math.max(count, harvN)
+        -- đủ 10 cây: về Desert Merchant mở hội thoại, chọn "Prickly Harvest" để trả (gọi Interact không đủ)
+        -- log 12/12 (lần XONG): hái tới 12 cây rồi gọi Interact -> "Reward" là xong (game cần 12, không phải 10).
+        -- Bản sau dừng ở 10 rồi đi nói chuyện Desert Merchant nên không bao giờ xong -> hái tiếp + hỏi Interact,
+        -- chỉ dùng hội thoại khi đã hái >= 20 cây mà vẫn chưa nhận
+        if c.state == "StartQuest" and got >= 10 and os.clock() - (c.rewardAskAt or 0) > 8 then
+            c.rewardAskAt = os.clock()
+            local ok, r, n = pcall(function()
+                return lm and lm:InvokeServer("Interact")
+            end)
+            if ok and r ~= c.lastRewardR then
+                c.lastRewardR = r
+                rlog(("  Prickly: đã hái %d cây -> Interact -> %s %s"):format(got, tostring(r), tostring(n)))
+            end
+            if ok and r == "Reward" then
+                rlog("  Prickly: game trả thưởng (Reward) -> xong")
+                task.wait(3)
+                return true
+            end
+        end
+        -- người chơi xác nhận: mỗi đợt nở hoa đánh hết vẫn có thể chưa đủ (cần 12 Cánh Hoa, không phải cây nào cũng rơi cánh),
+        -- và phải NÓI CHUYỆN với Thương nhân Sa Mạc mới trả được -> sau MỖI đợt hái (hết cây nở) hoặc cứ 12 cây
+        -- là bay về hỏi ông ("Mùa thu hoạch gai góc"); ông báo "cần thêm N cánh" thì chờ đợt nở sau hái tiếp
+        local sinceTalk = (hv and hv.n or 0) - (c.talkBase or c.harvBase or (hv and hv.n or 0))
+        if c.state == "StartQuest" and sinceTalk >= 12 then
+            c.needTalk = true
+        end
+        if c.state == "StartQuest" and c.needTalk then
+            c.note = (vi() and "hái xong đợt (%d cây) -> về hỏi Thương nhân Sa Mạc" or "batch done (%d) -> asking Desert Merchant"):format(sinceTalk)
+            local _, mpos = findNpc("Desert Merchant")
+            if mpos then
+                flyTo(mpos + Vector3.new(0, 2, 3), 30)
+            end
+            if os.clock() - (c.turnAt or 0) < 8 then
+                return true
+            end
+            c.turnAt = os.clock()
+            c.turnN = (c.turnN or 0) + 1
+            rlog(("  Prickly: đã hái %d cây (UpdateProgress=%d) -> trả Desert Merchant (lần %d)"):format(harvN, count, c.turnN))
+            local openD = getgenv().KairoOpenNpcDialogue
+            getgenv().KairoHoldDialogue = os.clock() + 30
+            if openD and openD(c, "Desert Merchant") then
+                local P = getgenv().KairoPressDialogueOption
+                for _ = 1, 14 do
+                    task.wait(0.7)
+                    getgenv().KairoHoldDialogue = os.clock() + 4
+                    -- tiếng Việt: lựa chọn là "Mùa thu hoạch gai góc" (log đêm qua: có nút này mà Kairo không nhận ra)
+                    local picked = P and P({ "thuhoạch", "gaigóc", "mùathu", "prickly", "harvest", "xươngrồng", "cacti", "cactus", "đây", "here" }, { "bỏ qua", "bỏqua", "rời", "leave", "bye", "never", "hasan", "carving", "bản khắc" })
+                    if picked then
+                        rlog("  Prickly: chọn " .. tostring(picked))
+                    elseif P then
+                        P({}, nil, "PageButton")
+                    end
+                    local DT = getgenv().KairoDialogueText
+                    local said = DT and DT() or ""
+                    if #said > 0 and said ~= c.lastSaid then
+                        c.lastSaid = said
+                        rlog("  Prickly: Desert Merchant nói: " .. said:sub(1, 200))
+                    end
+                end
+            end
+            if lm then
+                local ok, r, n = pcall(function()
+                    return lm:InvokeServer("Interact")
+                end)
+                rlog("  Prickly: Interact (trả) -> " .. tostring(ok and r) .. " " .. tostring(n))
+                if ok and r == "StartQuest" then
+                    -- server vừa giao việc MỚI -> số cây đếm trước đó không tính, hái lại từ đầu
+                    rlog("  Prickly: server giao việc mới -> đếm lại số cây từ 0")
+                    c.harvBase = hv and hv.n or 0
+                    getgenv().KairoPricklyBase = c.harvBase
+                    c.turnN = 0
+                    c.needTalk = false
+                    c.talkBase = hv and hv.n or 0
+                    return true
+                elseif ok and r == "InProgress" and tonumber(n) and tonumber(n) < 10 then
+                    -- server nói mới được n cây -> đếm của Kairo sai (tính cả cây người khác hái) -> hái thêm
+                    rlog(("  Prickly: server báo mới hái được %s cây -> hái tiếp"):format(tostring(n)))
+                    c.harvBase = (hv and hv.n or 0) - tonumber(n)
+                    getgenv().KairoPricklyBase = c.harvBase
+                    c.turnN = 0
+                    c.needTalk = false
+                    c.talkBase = hv and hv.n or 0
+                    return true
+                end
+            end
+            -- đã hỏi xong đợt này: chờ đợt nở sau rồi hái tiếp (đếm lại từ bây giờ)
+            if c.turnN >= 1 then
+                c.needTalk = false
+                c.talkBase = hv and hv.n or 0
+                c.turnN = 0
+                rlog("  Prickly: đã hỏi Thương nhân xong đợt này -> chờ xương rồng nở đợt sau hái tiếp")
+            end
+            return true
+        end
+        if not c.state or (c.state ~= "StartQuest" and os.clock() - (c.askAt or 0) > 60) then
+            local _, mpos = findNpc("Desert Merchant")
+            if mpos then
+                flyTo(mpos + Vector3.new(0, 2, 4), 30)
+            end
+            c.askAt = os.clock()
+            if lm then
+                local ok, r, n = pcall(function()
+                    return lm:InvokeServer("Interact")
+                end)
+                c.state = ok and r or c.state
+                rlog("  Prickly: Interact -> " .. tostring(r) .. " " .. tostring(n))
+                if ok and r == "StartQuest" then
+                    c.harvBase = hv and hv.n or 0
+                    getgenv().KairoPricklyBase = c.harvBase
+                elseif ok and r == "InProgress" then
+                    -- đã nhận việc từ trước: lấy số cây server đang tính
+                    c.state = "StartQuest"
+                    c.harvBase = (hv and hv.n or 0) - (tonumber(n) or 0)
+                    getgenv().KairoPricklyBase = c.harvBase
+                end
+            end
+            if c.state == "Unavailable" then
+                c.note = vi() and "xương rồng chưa nở" or "cacti not blooming yet"
+                return false
+            end
+            return true
+        end
+        if c.state == "Unavailable" then
+            -- xương rồng chưa nở: không đánh cây vô ích (trước đây đánh mãi nên không nhường bí mật khác)
+            c.note = vi() and "xương rồng chưa nở" or "cacti not blooming yet"
+            return false
+        end
+        local cacti
+        pcall(function()
+            cacti = workspace.Map.Desert:FindFirstChild("Cacti")
+        end)
+        local center = ISL["Desert"]
+        local x = nearestTagged(center, 900, function(o)
+            return cacti and o:IsDescendantOf(cacti)
+        end)
+        if x then
+            c.note = (vi() and "hái hoa xương rồng (đợt này %d cây)" or "harvesting cactus (%d this batch)"):format(sinceTalk)
+            hitThing(x, 4)
+            return true
+        end
+        -- hết cây nở trong đợt này: về hỏi Thương nhân xem đủ chưa
+        if c.state == "StartQuest" and sinceTalk > 0 then
+            rlog(("  Prickly: hết cây nở (đợt này hái %d cây) -> bay về hỏi Thương nhân Sa Mạc"):format(sinceTalk))
+            c.needTalk = true
+            return true
+        end
+        c.note = vi() and "chưa thấy cây xương rồng nở hoa" or "no blooming cactus"
+        return false
+    end
+
+    -- bấm một lựa chọn trong hội thoại của game (nút có chữ khớp một trong các từ khóa)
+    local function pressDialogueOption(words, avoid, onlyName)
+        local pg = LP:FindFirstChildOfClass("PlayerGui")
+        if not pg then
+            return nil
+        end
+        local function shown(o)
+            while o and not o:IsA("ScreenGui") do
+                if o:IsA("GuiObject") and not o.Visible then
+                    return false
+                end
+                o = o.Parent
+            end
+            return not o or o.Enabled
+        end
+        for _, g in ipairs(pg:GetDescendants()) do
+            if g:IsA("GuiButton") and g.AbsoluteSize.X > 0 and shown(g) and (not onlyName or g.Name == onlyName) then
+                -- game tách chữ thành từng ô (hiệu ứng chữ chạy) -> ghép lại theo vị trí trên màn hình
+                local parts = {}
+                if g:IsA("TextButton") and g.Text ~= "" then
+                    parts[#parts + 1] = { x = -1, y = -1, t = g.Text }
+                end
+                for _, d in ipairs(g:GetDescendants()) do
+                    if d:IsA("TextLabel") and d.Text ~= "" then
+                        parts[#parts + 1] = { x = d.AbsolutePosition.X, y = math.floor(d.AbsolutePosition.Y / 6), t = d.Text }
+                    end
+                end
+                table.sort(parts, function(p1, p2)
+                    return p1.x < p2.x
+                end)
+                local txt = ""
+                for _, pt in ipairs(parts) do
+                    txt = txt .. pt.t
+                end
+                -- string.lower không đổi chữ hoa có dấu tiếng Việt (Đ, Ồ, Ấ...): đổi tay vài chữ hay gặp
+                local low = txt:lower():gsub("%s+", "")
+                for up, lo in pairs({ ["Đ"] = "đ", ["Ồ"] = "ồ", ["Ấ"] = "ấ", ["Ẽ"] = "ẽ", ["Ế"] = "ế", ["Ậ"] = "ậ", ["Ộ"] = "ộ", ["Ố"] = "ố", ["Ư"] = "ư", ["Ơ"] = "ơ", ["Ờ"] = "ờ" }) do
+                    low = low:gsub(up, lo)
+                end
+                local hit = onlyName ~= nil and #words == 0
+                for _, w in ipairs(words) do
+                    if low:find((w:lower():gsub("%s+", "")), 1, true) then
+                        hit = true
+                    end
+                end
+                -- chữ tách từng ô đang chạy hiệu ứng (log: "Hãy cảnh giác" đọc ra "Hãyicgáảhcn"): so theo bộ chữ cái,
+                -- từ khóa dài >= 4 chữ mà mọi chữ cái đều có trong nút thì coi là khớp
+                if not hit and #parts > 4 then
+                    local have = {}
+                    for _, ch in utf8.codes(low) do
+                        have[ch] = (have[ch] or 0) + 1
+                    end
+                    for _, w in ipairs(words) do
+                        local wl = w:lower():gsub("%s+", "")
+                        if utf8.len(wl) and utf8.len(wl) >= 4 then
+                            local need, ok = {}, true
+                            for _, ch in utf8.codes(wl) do
+                                need[ch] = (need[ch] or 0) + 1
+                                if need[ch] > (have[ch] or 0) then
+                                    ok = false
+                                    break
+                                end
+                            end
+                            if ok then
+                                hit = true
+                                break
+                            end
+                        end
+                    end
+                end
+                for _, w in ipairs(avoid or {}) do
+                    if low:find((w:lower():gsub("%s+", "")), 1, true) then
+                        hit = false
+                    end
+                end
+                if hit then
+                    local fired = false
+                    if getconnections then
+                        for _, sig in ipairs({ "Activated", "MouseButton1Click", "MouseButton1Down" }) do
+                            pcall(function()
+                                for _, cn in ipairs(getconnections(g[sig])) do
+                                    cn:Fire()
+                                    fired = true
+                                end
+                            end)
+                            if fired then
+                                break
+                            end
+                        end
+                    end
+                    if not fired then
+                        pcall(function()
+                            local sg = g:FindFirstAncestorOfClass("ScreenGui")
+                            local add = (sg and sg.IgnoreGuiInset) and 0 or GuiService:GetGuiInset().Y
+                            local ctr = g.AbsolutePosition + g.AbsoluteSize / 2
+                            VIM:SendMouseButtonEvent(ctr.X, ctr.Y + add, 0, true, game, 1)
+                            task.wait(0.05)
+                            VIM:SendMouseButtonEvent(ctr.X, ctr.Y + add, 0, false, game, 1)
+                        end)
+                    end
+                    return txt:gsub("%s+", " ")
+                end
+            end
+        end
+        return nil
+    end
+    getgenv().KairoPressDialogueOption = pressDialogueOption
+
+    -- ===== Rescue Hasan (Desert): tới chỗ quan tài -> đánh các đợt xương -> nói chuyện Hasan =====
+    function STEP.hasanStep(c)
+        local name = "Rescue Hasan"
+        local lm = loadedMoment(name)
+        local prog = lm and lm.Progress or 0
+        if prog == 1 then
+            c.note = vi() and "nói chuyện Hasan" or "talking to Hasan"
+            return talkAndFire(c, "Hasan", name, "Interact")
+        end
+        if killMyEnemies(ISL["Desert"], 900) then
+            c.note = vi() and "đánh xương" or "fighting skeletons"
+            return true
+        end
+        local scene = workspace:FindFirstChild(name)
+        local trig = scene and scene:FindFirstChild("CutsceneTrigger")
+        local inside = scene and scene:FindFirstChild("WalkInPoint")
+        -- trận đã bắt đầu: vào trong hầm (WalkInPoint) và đánh mọi quái quanh đó (xương chui ra từ quan tài)
+        -- chỉ vào hầm đánh khi đã bấm "Help Hasan" (hoặc đã chờ hội thoại quá lâu)
+        local helped = (getgenv().KairoHasanHelped and os.clock() - getgenv().KairoHasanHelped < 600) or (c.trigAt and os.clock() - c.trigAt > 75) or not trig
+        if lm and lm.Active and inside and helped then
+            local en = workspace:FindFirstChild("Enemies")
+            for _, m in ipairs(en and en:GetChildren() or {}) do
+                local r = m:FindFirstChild("HumanoidRootPart")
+                if r and IsMobAlive(m) and (r.Position - inside.Position).Magnitude < 200 then
+                    c.note = (vi() and "đánh " or "fighting ") .. m.Name
+                    if not c.loggedMob then
+                        c.loggedMob = true
+                        rlog("  Rescue Hasan: quái xuất hiện: " .. m.Name)
+                    end
+                    killMob(m, 60)
+                    return true
+                end
+            end
+            if not c.loggedTomb then
+                c.loggedTomb = true
+                local tl, ml = {}, {}
+                for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+                    local okp, px = pcall(function()
+                        return x:IsA("Model") and x:GetPivot().Position or x.Position
+                    end)
+                    if okp and px and x:IsDescendantOf(workspace) and not x:FindFirstAncestor("Archaeologist's Tablet") and (px - inside.Position).Magnitude < 250 and #tl < 12 then
+                        tl[#tl + 1] = x:GetFullName()
+                    end
+                end
+                for _, m in ipairs(en and en:GetChildren() or {}) do
+                    local r = m:FindFirstChild("HumanoidRootPart")
+                    if r and (r.Position - inside.Position).Magnitude < 400 and #ml < 10 then
+                        ml[#ml + 1] = m.Name .. "(" .. tostring(m:GetAttribute("LocalEnemy")) .. ")"
+                    end
+                end
+                local kids = {}
+                for _, k in ipairs(scene:GetChildren()) do
+                    kids[#kids + 1] = k.Name
+                end
+                rlog("  Rescue Hasan: vật đánh được trong hầm: " .. (#tl > 0 and table.concat(tl, " | ") or "không có"))
+                rlog("  Rescue Hasan: quái quanh hầm: " .. (#ml > 0 and table.concat(ml, ", ") or "không có"))
+                rlog("  Rescue Hasan: cảnh gồm: " .. table.concat(kids, ", "))
+            end
+            local tagged
+            for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+                local mine = x:IsDescendantOf(scene)
+                pcall(function()
+                    mine = mine or x:IsDescendantOf(workspace.Map.Desert["Rescue Hasan"])
+                end)
+                if mine and (hitTried[x] or 0) < 6 then
+                    tagged = x
+                    break
+                end
+            end
+            if tagged then
+                hitTried[tagged] = (hitTried[tagged] or 0) + 1
+                c.note = vi() and "đánh vật trong hầm" or "hitting tomb object"
+                if hitTried[tagged] == 1 then
+                    rlog("  Rescue Hasan: đánh vật " .. tagged:GetFullName())
+                end
+                hitThing(tagged, 3)
+                return true
+            end
+            -- người chơi (video hướng dẫn): xem cảnh xong thì ĐI LÊN CẦU THANG, xương mới xuất hiện (không phải chờ gì).
+            -- log 07:28: Kairo đứng dưới chân thang (WalkInPoint) 3 phút không có xương -> lên trên: thử lần lượt
+            -- các điểm phía trên của cảnh (chỗ quái xuất hiện TestEnemySpawn, tượng, chỗ Hasan) và cao hơn WalkInPoint
+            -- log 08:09: lên "trên đầu cầu thang" là xương thức dậy ngay (MenaceAwakened sau 1 giây) -> đi chỗ đó TRƯỚC.
+            -- HasanCompletedPart nằm ngoài hầm (xa ~450 stud) nên bỏ
+            local spots = { { "trên đầu cầu thang", inside.Position + Vector3.new(0, 22, 0) } }
+            for _, nm in ipairs({ "TestEnemySpawn", "Statues" }) do
+                local o = scene:FindFirstChild(nm)
+                local okP, pp = pcall(function()
+                    return o:IsA("BasePart") and o.Position or o:GetPivot().Position
+                end)
+                if okP and pp then
+                    spots[#spots + 1] = { nm, pp + Vector3.new(0, 3, 0) }
+                end
+            end
+            c.spotI = c.spotI or #spots -- lượt đầu tăng lên thành 1 = đầu cầu thang
+            if os.clock() - (c.spotAt or 0) > 8 then
+                c.spotAt = os.clock()
+                c.spotI = c.spotI % #spots + 1
+                local sp = spots[c.spotI]
+                -- ghi các NPC/quái có máu quanh mình để biết xương thật xuất hiện ở đâu, tên gì
+                local seen = {}
+                local me0 = hrp()
+                pcall(function()
+                    for _, h in ipairs(workspace:GetDescendants()) do
+                        if #seen < 10 and h:IsA("Humanoid") and h.Health > 0 and h.Parent ~= LP.Character
+                            and not game:GetService("Players"):GetPlayerFromCharacter(h.Parent) then
+                            local r0 = h.Parent:FindFirstChild("HumanoidRootPart")
+                            if r0 and me0 and (r0.Position - me0.Position).Magnitude < 300 then
+                                seen[#seen + 1] = ("%s(%d)"):format(h.Parent:GetFullName():sub(-50), (r0.Position - me0.Position).Magnitude)
+                            end
+                        end
+                    end
+                end)
+                rlog(("  Rescue Hasan: lên cầu thang tìm xương -> %s %s | có máu quanh đây: %s"):format(sp[1], tostring(sp[2]),
+                    #seen > 0 and table.concat(seen, ", ") or "không có"))
+            end
+            -- xương có thể là quái riêng của mình (nằm ngoài thư mục Enemies): quét quanh người trong 300 stud
+            local me = hrp()
+            if me and os.clock() - (c.scanAt or 0) > 2 then
+                c.scanAt = os.clock()
+                for _, m in ipairs(workspace:GetDescendants()) do
+                    if m:IsA("Humanoid") and m.Health > 0 and m.Parent and m.Parent ~= LP.Character and not game:GetService("Players"):GetPlayerFromCharacter(m.Parent) then
+                        local mdl = m.Parent
+                        local r = mdl:FindFirstChild("HumanoidRootPart")
+                        local nl = mdl.Name:lower()
+                        -- log 07:41: "Desert Skeleton Mannequin" trong RescueHasanScene chỉ là hình nộm của cảnh quay (không chết được)
+                        -- -> Kairo đánh nó 3 phút. Bỏ qua hình nộm và mọi thứ thuộc cảnh quay
+                        local prop = nl:find("mannequin") or mdl:FindFirstAncestor("RescueHasanScene") ~= nil or mdl:FindFirstAncestor(name) ~= nil
+                        if r and not prop and (r.Position - me.Position).Magnitude < 300 and (nl:find("skelet") or nl:find("xương") or nl:find("mummy") or nl:find("undead")) then
+                            rlog("  Rescue Hasan: thấy xương " .. mdl:GetFullName())
+                            killMob(mdl, 60)
+                            return true
+                        end
+                    end
+                end
+            end
+            c.note = vi() and "lên cầu thang tìm xương" or "climbing up to find skeletons"
+            flyTo(spots[c.spotI][2], 20)
+            if os.clock() - (c.startAt or 0) > 40 then
+                c.startAt = os.clock()
+                pcall(function()
+                    lm:FireServer("StartWaves")
+                end)
+                rlog("  Rescue Hasan: StartWaves (trong hầm)")
+            end
+            task.wait(0.5)
+            return true
+        end
+        if trig then
+            c.note = vi() and "bước vào cửa hầm để Hasan kêu cứu" or "stepping into the tomb trigger"
+            local r = hrp()
+            if r and (r.Position - trig.Position).Magnitude > 12 then
+                flyTo(trig.Position, 25)
+            end
+            r = hrp()
+            local busy = false
+            pcall(function()
+                local DC = require(RS.DialogueController)
+                busy = DC.Active or LP.Character:FindFirstChild("DisableMovement") ~= nil
+            end)
+            if busy then
+                -- cảnh quay / hội thoại đang chạy: đứng yên, để luồng hội thoại tự bấm
+                c.note = vi() and "đang xem cảnh Hasan kêu cứu" or "Hasan cutscene playing"
+                task.wait(1)
+                return true
+            end
+            -- gọi thẳng hàm "chạm cửa hầm" của game. Hàm này bỏ qua nếu cờ "đã bấm Help" hoặc "đang chiếu cảnh"
+            -- còn bật từ lần trước (cờ chỉ tự tắt khi rời đảo) -> tắt 2 cờ đó rồi gọi
+            -- cách 2: lấy thẳng hàm "chiếu cảnh + mở hội thoại" trong module của game (khi game chưa gắn sự kiện chạm,
+            -- ví dụ vì NPC Hasan chưa khởi tạo xong) rồi tự gọi với đối tượng bí mật đang nạp
+            if r and lm and os.clock() - (c.modAt or 0) > 12 then
+                c.modAt = os.clock()
+                c.modN = (c.modN or 0) + 1
+                local info = {}
+                local okM, errM = pcall(function()
+                    local def
+                    local mod = RS:FindFirstChild("BonusMoments") and RS.BonusMoments:FindFirstChild(name)
+                    if mod and mod:IsA("ModuleScript") then
+                        local okR, d = pcall(require, mod)
+                        if okR and type(d) == "table" then
+                            def = d
+                        else
+                            info[#info + 1] = "require lỗi " .. tostring(d)
+                        end
+                    else
+                        info[#info + 1] = "không thấy module"
+                    end
+                    if not def then
+                        for _, v in pairs(lm) do
+                            if type(v) == "table" and type(rawget(v, "OnLoad")) == "function" then
+                                def = v
+                            end
+                        end
+                    end
+                    if not def or type(def.OnLoad) ~= "function" then
+                        info[#info + 1] = "không có OnLoad"
+                        return
+                    end
+                    local gu = (debug and debug.getupvalues) or getupvalues
+                    local su = (debug and debug.setupvalue) or setupvalue
+                    if not gu then
+                        info[#info + 1] = "executor không có getupvalues"
+                        return
+                    end
+                    local cutscene
+                    for _, v in pairs(gu(def.OnLoad)) do
+                        if type(v) == "function" then
+                            local okI, np = pcall(debug.info, v, "a")
+                            if okI and np == 4 then
+                                cutscene = v
+                            end
+                        end
+                    end
+                    pcall(function()
+                        local npc = require(RS.NPCManager).getNPCsByName("Hasan")[1]
+                        info[#info + 1] = "Hasan khởi tạo=" .. tostring(npc and npc._isInitialized)
+                    end)
+                    if not cutscene then
+                        info[#info + 1] = "không tìm thấy hàm cảnh quay"
+                        return
+                    end
+                    if su then
+                        for i, v in pairs(gu(cutscene)) do
+                            if type(v) == "boolean" then
+                                info[#info + 1] = ("cờ cảnh=%s"):format(tostring(v))
+                                if v then
+                                    su(cutscene, i, false)
+                                end
+                            end
+                        end
+                    end
+                    local hum = LP.Character:FindFirstChildWhichIsA("Humanoid")
+                    local controls = require(LP:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")):GetControls()
+                    task.spawn(cutscene, lm, LP.Character, hum, controls)
+                    info[#info + 1] = "đã gọi cảnh quay"
+                end)
+                if c.modN <= 3 or c.modN % 5 == 0 then
+                    rlog(("  Rescue Hasan: gọi cảnh quay từ module lần %d: %s %s"):format(c.modN, table.concat(info, ", "),
+                        okM and "" or ("lỗi " .. tostring(errM))))
+                end
+                task.wait(2)
+                local started = false
+                pcall(function()
+                    started = require(RS.DialogueController).Active or LP.Character:FindFirstChild("DisableMovement") ~= nil
+                end)
+                if started then
+                    if not c.directOk then
+                        c.directOk = true
+                        rlog("  Rescue Hasan: cảnh quay Hasan đã chạy")
+                    end
+                    return true
+                end
+            end
+            if r and getconnections and os.clock() - (c.directAt or 0) > 12 then
+                c.directAt = os.clock()
+                c.directN = (c.directN or 0) + 1
+                local info = {}
+                local okD, errD = pcall(function()
+                    local conns = getconnections(trig.Touched)
+                    info[#info + 1] = "số kết nối=" .. #conns
+                    for _, cn in ipairs(conns) do
+                        local fn = cn.Function
+                        if type(fn) == "function" then
+                            local gu = (debug and debug.getupvalues) or getupvalues
+                            local su = (debug and debug.setupvalue) or setupvalue
+                            if gu and su then
+                                local ups = gu(fn)
+                                for i, v in pairs(ups) do
+                                    if type(v) == "boolean" then
+                                        info[#info + 1] = ("cờ%d=%s"):format(i, tostring(v))
+                                        if v then
+                                            su(fn, i, false)
+                                        end
+                                    end
+                                end
+                            end
+                            fn(r)
+                            info[#info + 1] = "đã gọi"
+                        end
+                    end
+                end)
+                if c.directN <= 3 or c.directN % 5 == 0 then
+                    rlog(("  Rescue Hasan: gọi thẳng cửa hầm lần %d: %s %s"):format(c.directN, table.concat(info, ", "),
+                        okD and "" or ("lỗi " .. tostring(errD))))
+                end
+                task.wait(1.5)
+                local started = false
+                pcall(function()
+                    started = require(RS.DialogueController).Active or LP.Character:FindFirstChild("DisableMovement") ~= nil
+                end)
+                if started then
+                    if not c.directOk then
+                        c.directOk = true
+                        rlog("  Rescue Hasan: cảnh quay Hasan đã chạy")
+                    end
+                    return true
+                end
+            end
+            if r then
+                -- game chỉ bắt sự kiện "chạm" khi nhân vật thật sự đi vào vùng: lùi ra ngoài rồi đi vào lại
+                c.touchN = (c.touchN or 0) + 1
+                local out = trig.Position + (trig.CFrame.LookVector * (trig.Size.Z / 2 + 8))
+                pcall(function()
+                    r.CFrame = CFrame.new(out)
+                end)
+                task.wait(0.3)
+                for i = 1, 8 do
+                    pcall(function()
+                        r.CFrame = CFrame.new(out:Lerp(trig.Position, i / 8))
+                    end)
+                    task.wait(0.05)
+                end
+                pcall(function()
+                    for _, part in ipairs(LP.Character:GetChildren()) do
+                        if part:IsA("BasePart") then
+                            firetouchinterest(part, trig, 0)
+                        end
+                    end
+                    task.wait(0.1)
+                    for _, part in ipairs(LP.Character:GetChildren()) do
+                        if part:IsA("BasePart") then
+                            firetouchinterest(part, trig, 1)
+                        end
+                    end
+                end)
+                if c.touchN == 1 or c.touchN % 4 == 0 then
+                    local dcA = false
+                    pcall(function()
+                        local DC = require(RS.DialogueController)
+                        dcA = DC.Active or DC.Terminating
+                    end)
+                    rlog(("  Rescue Hasan: đi vào vùng kích hoạt lần %d (cỡ %s, hội thoại khác đang mở=%s)"):format(
+                        c.touchN, tostring(trig.Size), tostring(dcA)))
+                end
+            end
+            if not c.trigAt then
+                c.trigAt = os.clock()
+                rlog("  Rescue Hasan: bước vào cửa hầm, chờ cảnh quay + hội thoại Hasan")
+            end
+            -- cảnh quay ~6 giây rồi mới hiện hội thoại; đứng yên chờ, hội thoại sẽ được tự bấm "Help Hasan"
+            local t0 = os.clock()
+            while os.clock() - t0 < 10 and Settings[T_FULL] and not skipNow do
+                if getgenv().KairoHasanHelped and os.clock() - getgenv().KairoHasanHelped < 30 then
+                    break
+                end
+                task.wait(0.3)
+            end
+            if getgenv().KairoHasanHelped and os.clock() - getgenv().KairoHasanHelped < 30 then
+                c.note = vi() and "đã bấm Help Hasan, chờ xương" or "helped Hasan, waiting"
+                task.wait(3)
+                return true
+            end
+            -- quá 75 giây không có hội thoại: gửi thẳng lệnh như nút "Help Hasan"
+            if os.clock() - c.trigAt > 75 and os.clock() - (c.startAt or 0) > 40 then
+                c.startAt = os.clock()
+                pcall(function()
+                    lm:FireServer("StartWaves")
+                end)
+                rlog("  Rescue Hasan: không thấy hội thoại -> gửi thẳng StartWaves")
+            end
+            return true
+        end
+        c.note = vi() and "chờ cảnh quan tài" or "waiting for the coffin scene"
+        return false
+    end
+    local questNameAt -- gán ở phần nhận cấp bên dưới
+    local lastNearNpc -- tên NPC đứng gần ngôi sao (khi không tra được tên nhiệm vụ)
+    -- ===== nhóm bí mật mới (viết từ mã nguồn game, gửi lệnh thẳng cho server như nút bấm của game) =====
+    local function invokeLog(c, name, ...)
+        local lm = loadedMoment(name)
+        if not lm then
+            return false, "chưa nạp"
+        end
+        local args = table.pack(...)
+        local ok, r1, r2 = pcall(function()
+            return lm:InvokeServer(table.unpack(args, 1, args.n))
+        end)
+        local key = tostring(args[1])
+        if type(c.logged) ~= "table" then
+            c.logged = {}
+        end
+        local line = ("  %s: %s -> %s %s %s"):format(name, key, tostring(ok), tostring(r1), tostring(r2))
+        if c.logged[key] ~= line then
+            c.logged[key] = line
+            rlog(line)
+        end
+        return ok, r1, r2
+    end
+    local function fireLog(c, name, ...)
+        local lm = loadedMoment(name)
+        if not lm then
+            return false
+        end
+        local args = table.pack(...)
+        pcall(function()
+            lm:FireServer(table.unpack(args, 1, args.n))
+        end)
+        c.fired = c.fired or {}
+        local key = tostring(args[1])
+        if not c.fired[key] then
+            c.fired[key] = true
+            rlog(("  %s: gửi %s"):format(name, key))
+        end
+        return true
+    end
+
+    -- Fishman Karate (Underwater City): câu đố tia sáng chạy hoàn toàn ở máy mình, giải xong game chỉ gửi "Complete"
+    function STEP.fishmanStep(c)
+        local name = "Fishman Karate"
+        local folder
+        for _, f in ipairs(CS:GetTagged("FishmanKarateMoment")) do
+            if f:IsDescendantOf(workspace) then
+                folder = f
+            end
+        end
+        if not folder then
+            c.note = vi() and "tìm phòng câu đố" or "looking for the puzzle room"
+            return false
+        end
+        local p1 = folder:FindFirstChild("Pillar1")
+        local fwd = p1 and p1:FindFirstChild("Forward")
+        local at = (fwd and fwd.Position) or folder:FindFirstChildWhichIsA("BasePart", true).Position
+        flyTo(at + Vector3.new(0, 4, 0), 30)
+        c.note = vi() and "giải câu đố tia sáng" or "solving the light puzzle"
+        if not c.init then
+            c.init = true
+            invokeLog(c, name, "Initialize")
+            task.wait(1)
+        end
+        invokeLog(c, name, "Complete")
+        task.wait(3)
+        return true
+    end
+
+    -- Temple Intel (đảo trời 2): câu đố nối dây ở máy mình -> gửi "Solved" -> lấy tài liệu "TakeIntel"
+    function STEP.guestStep(c)
+        local name = "Unexpected Guest"
+        -- bí mật chỉ mở theo lượt: game báo SetActive=false thì chưa có gì để làm -> chờ, khỏi bay qua lại
+        local ev = MEV[name] or {}
+        if ev.SetActive and ev.SetActive.args[1] == false then
+            local later = false
+            for _, k in ipairs({ "DoorSealed", "SecretDoor", "Occupants", "VaultGuards", "GuardsSpeak" }) do
+                if ev[k] and ev[k].t > ev.SetActive.t then
+                    later = true
+                end
+            end
+            if not later then
+                -- video: đây là phần nối tiếp của The Clown's Jewels (cướp kho báu -> Angel Guard nhờ đi lâu đài).
+                -- chưa tới lượt thì đi làm việc khác luôn, không đứng chờ
+                rlog("  Unexpected Guest: game báo chưa mở (SetActive=false) -> làm việc khác. Theo video, việc này mở sau khi xong The Clown's Jewels và nói chuyện Angel Guard")
+                mustWait[name] = true
+                getgenv().KairoSkipReason = "lâu đài chưa mở (cần xong The Clown's Jewels trước)"
+                skipNow = true
+                return false
+            end
+        end
+        local sky = workspace.Map:FindFirstChild("Sky")
+        local castle = sky and sky:FindFirstChild("SkyCastle")
+        local center = castle and castle:GetPivot().Position
+        -- sau khi phá cửa: game gửi "Occupants" = danh sách kẻ ở trong lâu đài cần hạ ("Cleared" khi hết)
+        local occ = evArgs(name, "Occupants", 600)
+        local cleared = evArgs(name, "Cleared", 600) or evArgs(name, "AmbushCleared", 600)
+        if occ and typeof(occ[1]) == "table" and not (cleared and MEV[name].Cleared and MEV[name].Cleared.t > MEV[name].Occupants.t) then
+            if not c.loggedOcc then
+                c.loggedOcc = true
+                local names = {}
+                for _, m in pairs(occ[1]) do
+                    names[#names + 1] = typeof(m) == "Instance" and m:GetFullName() or tostring(m)
+                end
+                rlog("  Unexpected Guest: kẻ trong lâu đài: " .. table.concat(names, ", "))
+            end
+            for _, m in pairs(occ[1]) do
+                if typeof(m) == "Instance" and m:IsA("Model") and m.Parent and IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart") then
+                    c.note = vi() and ("hạ " .. m.Name) or ("fighting " .. m.Name)
+                    rlog("  Unexpected Guest: đánh " .. m.Name)
+                    killMob(m, 90)
+                    return true
+                end
+            end
+            -- game gửi vị trí (CFrame) chỗ từng kẻ đứng: đánh con quái gần các vị trí đó nhất
+            local spots = {}
+            for _, v in pairs(occ[1]) do
+                if typeof(v) == "CFrame" then
+                    spots[#spots + 1] = v.Position
+                elseif typeof(v) == "Vector3" then
+                    spots[#spots + 1] = v
+                end
+            end
+            if #spots > 0 then
+                local en = workspace:FindFirstChild("Enemies")
+                local best, bd
+                for _, root in ipairs({ en, RS }) do
+                    for _, m in ipairs(root and root:GetChildren() or {}) do
+                        if m:IsA("Model") and IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart") then
+                            for _, sp in ipairs(spots) do
+                                local d = (m.HumanoidRootPart.Position - sp).Magnitude
+                                if d < 45 and (not bd or d < bd) then
+                                    best, bd = m, d
+                                end
+                            end
+                        end
+                    end
+                end
+                if best then
+                    c.note = vi() and ("hạ " .. best.Name) or ("fighting " .. best.Name)
+                    rlog("  Unexpected Guest: đánh kẻ ở chỗ game báo: " .. best.Name)
+                    killMob(best, 60)
+                    return true
+                end
+                -- chưa thấy: bay tới vị trí đầu tiên cho quái tải ra
+                c.note = vi() and "tới chỗ kẻ trong lâu đài" or "going to occupant spot"
+                flyTo(spots[1] + Vector3.new(0, 6, 0), 30)
+                task.wait(0.5)
+                return true
+            end
+            -- chưa thấy ai (chưa tải tới): bay vào trong lâu đài
+            local interior = castle and castle:FindFirstChild("SkyInterior")
+            if interior then
+                c.note = vi() and "vào trong lâu đài tìm người" or "entering castle"
+                flyTo(interior:GetPivot().Position + Vector3.new(0, 4, 0), 30)
+                local r0 = hrp()
+                local en = workspace:FindFirstChild("Enemies")
+                for _, m in ipairs(en and en:GetChildren() or {}) do
+                    if r0 and m:IsA("Model") and IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart")
+                        and (m.HumanoidRootPart.Position - r0.Position).Magnitude < 200 then
+                        rlog("  Unexpected Guest: đánh quái gần lâu đài " .. m.Name)
+                        killMob(m, 90)
+                        return true
+                    end
+                end
+                task.wait(1)
+                return true
+            end
+        end
+        if center and killMyEnemies(center, 500) then
+            c.note = vi() and "hạ lính canh" or "fighting guards"
+            fireLog(c, name, "GuardsOut")
+            return true
+        end
+        if not c.code then
+            local ok, r = invokeLog(c, name, "ReadLetter")
+            if ok and type(r) == "string" and #r > 0 then
+                c.code = r
+                rlog("  Unexpected Guest: mã két = " .. r)
+            end
+        end
+        if c.code then
+            c.note = (vi() and "mở két bằng mã " or "opening vault with code ") .. c.code
+            local interior = castle and castle:FindFirstChild("SkyInterior")
+            local vault = interior and interior:FindFirstChild("Vault")
+            if vault then
+                flyTo(vault:GetPivot().Position + Vector3.new(0, 3, 0), 30)
+            end
+            invokeLog(c, name, "VaultCodes")
+            invokeLog(c, name, "InspectVault")
+            invokeLog(c, name, "TryCode", c.code)
+            fireLog(c, name, "CutsceneDone")
+            local ok, r = invokeLog(c, name, "TakeChest")
+            if not (ok and r == true) then
+                promptByText({ "Vault Treasure" })
+            else
+                c.tookChest = true
+            end
+            -- video: "The castle is clear. Claim your reward from the Angel Guard" -> về nói chuyện Angel Guard
+            if c.tookChest or evArgs(name, "VaultOpened", 600) then
+                local _, apos = findNpc("Angel Guard")
+                if apos then
+                    c.note = vi() and "về nhận thưởng ở Angel Guard" or "claiming reward from Angel Guard"
+                    flyTo(apos + Vector3.new(0, 2, 3), 40)
+                    if os.clock() - (c.angelAt or 0) > 10 then
+                        c.angelAt = os.clock()
+                        local openD = getgenv().KairoOpenNpcDialogue
+                        getgenv().KairoHoldDialogue = os.clock() + 20
+                        if openD and openD(c, "Angel Guard") then
+                            local P = getgenv().KairoPressDialogueOption
+                            for _ = 1, 10 do
+                                task.wait(0.7)
+                                getgenv().KairoHoldDialogue = os.clock() + 4
+                                local picked = P and P({ "unexpected", "guest", "vault", "castle", "lâu đài", "két", "reward", "thưởng" }, { "bỏ qua", "bỏqua", "leave", "bye", "walk away" })
+                                if picked then
+                                    rlog("  Unexpected Guest: chọn " .. tostring(picked))
+                                elseif P then
+                                    P({}, nil, "PageButton")
+                                end
+                            end
+                        end
+                    end
+                    return true
+                elseif not c.loggedNoAngel then
+                    c.loggedNoAngel = true
+                    rlog("  Unexpected Guest: không tìm thấy NPC Angel Guard để nhận thưởng")
+                end
+            end
+            task.wait(2)
+            return true
+        end
+        c.note = vi() and "phá cửa bí mật, tìm lá thư" or "breaking secret door, finding letter"
+        if promptByText({ "Crumpled Letter" }) or promptByText({ "Secret Door" }) or promptByText({ "Vault Treasure" }) then
+            return true
+        end
+        local door = castle and castle:FindFirstChild("SecretDoor")
+        c.doorTries = (c.doorTries or 0) + 1
+        if door and c.doorTries <= 6 then
+            flyTo(door:GetPivot().Position + Vector3.new(0, 3, 0), 30)
+            fireLog(c, name, "BreakDoor")
+            task.wait(1.5)
+            return true
+        end
+        -- cửa đã phá từ trước (hoặc không phản hồi): vào trong lâu đài tìm người / lá thư
+        local interior = castle and castle:FindFirstChild("SkyInterior")
+        if interior then
+            if not c.loggedInside then
+                c.loggedInside = true
+                rlog("  Unexpected Guest: cửa không phản hồi, vào trong lâu đài tìm người và lá thư")
+            end
+            c.note = vi() and "lục soát trong lâu đài" or "searching inside castle"
+            flyTo(interior:GetPivot().Position + Vector3.new(0, 4, 0), 30)
+            local r0 = hrp()
+            local en = workspace:FindFirstChild("Enemies")
+            for _, m in ipairs(en and en:GetChildren() or {}) do
+                if r0 and m:IsA("Model") and IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart")
+                    and (m.HumanoidRootPart.Position - r0.Position).Magnitude < 250 then
+                    rlog("  Unexpected Guest: đánh " .. m.Name)
+                    killMob(m, 90)
+                    return true
+                end
+            end
+            if c.doorTries % 10 == 0 then
+                c.doorTries = 0 -- thử phá cửa lại
+            end
+            task.wait(1)
+            return true
+        end
+        return false
+    end
+
+    -- Electric Fighting Teacher (đảo trời): game báo đám mây đang tích điện ("Charge") -> đánh vào đám mây đó
+    function STEP.electricStep(c)
+        local name = "Electric Fighting Teacher"
+        -- Tia Sét Lôi (Lightning Bolt) là nguyên liệu; thầy chỉ nhận khi HỌC Electro (phí 500.000 Beli)
+        if not c.questChecked then
+            c.questChecked = true
+            local okQ, st, st2 = pcall(function()
+                return RS.Remotes.CommF_:InvokeServer("ElectroQuestState")
+            end)
+            local desc = tostring(st)
+            if type(st) == "table" then
+                local parts = {}
+                for k, v in pairs(st) do
+                    parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
+                end
+                desc = "{" .. table.concat(parts, ", ") .. "}"
+            end
+            rlog(("  Electric: trạng thái học Electro -> %s %s %s"):format(tostring(okQ), desc, tostring(st2)))
+        end
+        local beli = 0
+        pcall(function()
+            beli = LP.Data.Beli.Value
+        end)
+        local haveBolt = false
+        pcall(function()
+            for _, it in KairoGetInventory() do
+                if it.Name == "Lightning Bolt" then
+                    haveBolt = true
+                end
+            end
+        end)
+        -- script khác làm xong mà không cần 500.000 Beli: thử nộp Tia Sét cho thầy trước khi bỏ qua
+        if haveBolt and beli < 500000 and not c.triedNoMoney then
+            c.triedNoMoney = true
+            c.note = vi() and "thử nộp Tia Sét cho thầy (không học)" or "handing in the bolt without buying"
+            local npc
+            pcall(function()
+                npc = DetectNpc("Mad Scientist")
+            end)
+            if npc then
+                flyTo(npc:GetPivot().Position + Vector3.new(0, 2, 4), 30)
+            end
+            pcall(function()
+                RS.Remotes.CommF_:InvokeServer("LoadItem", "Lightning Bolt")
+            end)
+            task.wait(0.5)
+            local okA, rA = pcall(function()
+                return RS.Modules.Net["RF/BonusMomentsGuide"]:InvokeServer("InteractQuestGiver", "SkyElectroTeacher")
+            end)
+            local okB, rB = pcall(function()
+                return RS.Remotes.CommF_:InvokeServer("ElectroQuestState")
+            end)
+            rlog(("  Electric: thử nộp Tia Sét không cần học -> nói chuyện=%s %s | trạng thái=%s %s"):format(
+                tostring(okA), tostring(rA), tostring(okB), tostring(rB)))
+            task.wait(3)
+            return true
+        end
+        if haveBolt and beli < 500000 then
+            if not c.loggedMoney then
+                c.loggedMoney = true
+                rlog(("  Electric: đã có Lightning Bolt nhưng chỉ có %d Beli, cần 500.000 để thầy dạy -> bỏ qua"):format(beli))
+            end
+            c.note = vi() and "cần 500.000 Beli để học Electro" or "need 500,000 Beli for Electro"
+            skipNow = true
+            getgenv().KairoElectricNeedMoney = true
+            pcall(function()
+                writefile("Kairo Hub/electric_needmoney2.txt", "1")
+            end)
+            return false
+        end
+        if beli >= 500000 then
+            getgenv().KairoElectricNeedMoney = nil
+            pcall(function()
+                delfile("Kairo Hub/electric_needmoney2.txt")
+            end)
+        end
+        if haveBolt and beli >= 500000 and not c.bought then
+            c.note = vi() and "học Electro với thầy" or "learning Electro from the teacher"
+            local npc
+            pcall(function()
+                npc = DetectNpc("Mad Scientist")
+            end)
+            if npc then
+                flyTo(npc:GetPivot().Position + Vector3.new(0, 2, 4), 30)
+            end
+            local okB, rB = pcall(function()
+                return RS.Remotes.CommF_:InvokeServer("BuyElectro")
+            end)
+            rlog(("  Electric: học Electro (BuyElectro) -> %s %s"):format(tostring(okB), tostring(rB)))
+            local ok2, r2 = pcall(function()
+                return RS.Modules.Net["RF/BonusMomentsGuide"]:InvokeServer("InteractQuestGiver", "SkyElectroTeacher")
+            end)
+            rlog(("  Electric: báo thầy sau khi học -> %s %s"):format(tostring(ok2), tostring(r2)))
+            c.bought = true
+            task.wait(3)
+            return true
+        end
+        -- "chỉ dạy người cầm được một mảnh trời": đánh mây tích điện -> mây vỡ thành mảnh -> nhặt mảnh -> mang về thầy (Mad Scientist)
+        local function heldPiece()
+            local found
+            pcall(function()
+                for _, root in ipairs({ LP.Character, KairoBP() }) do
+                    for _, t in ipairs(root and root:GetChildren() or {}) do
+                        if t:IsA("Tool") then
+                            local n = t.Name:lower()
+                            if n:find("cloud") or n:find("sky") or n:find("current") or n:find("storm") or n:find("lightning") then
+                                found = t
+                            end
+                        end
+                    end
+                end
+            end)
+            return found
+        end
+        local function invNames()
+            local t = {}
+            pcall(function()
+                for _, it in KairoGetInventory() do
+                    t[it.Name] = it.Type or it.Rarity or true
+                end
+            end)
+            return t
+        end
+        if not c.invBefore then
+            c.invBefore = invNames()
+        end
+        if getgenv().KairoElectricCaught and not c.newItem then
+            -- tìm vật phẩm mới so với lúc bắt đầu = "mảnh trời"; trang bị nó lên người rồi mới gặp thầy
+            local now = invNames()
+            for n, ty in pairs(now) do
+                if c.invBefore[n] == nil then
+                    c.newItem = n
+                    rlog(("  Electric: vật phẩm mới trong kho: %s (loại %s)"):format(n, tostring(ty)))
+                end
+            end
+            if not c.newItem then
+                for n, ty in pairs(now) do
+                    local l = n:lower()
+                    if l:find("lightning") or l:find("thunder") or l:find("bolt") or l:find("storm") or l:find("current") or l:find("spark") then
+                        c.newItem = n
+                        rlog(("  Electric: vật phẩm sét trong kho: %s (loại %s)"):format(n, tostring(ty)))
+                    end
+                end
+            end
+            if c.newItem then
+                local okL, rL = pcall(function()
+                    return RS.Remotes.CommF_:InvokeServer("LoadItem", c.newItem)
+                end)
+                rlog(("  Electric: trang bị %s -> %s %s"):format(c.newItem, tostring(okL), tostring(rL)))
+            else
+                c.newItem = false
+                local all = {}
+                for n, ty in pairs(invNames()) do
+                    all[#all + 1] = n .. "(" .. tostring(ty) .. ")"
+                end
+                table.sort(all)
+                rlog("  Electric: không thấy vật phẩm mới; kho đồ: " .. table.concat(all, ", "))
+            end
+        end
+        local piece = heldPiece() or (getgenv().KairoElectricCaught and { Name = "Tia Sét" }) or nil
+        if piece then
+            if not c.loggedPiece then
+                c.loggedPiece = true
+                rlog("  Electric: đã cầm mảnh trời: " .. piece.Name .. " -> mang về thầy dạy Electro")
+            end
+            c.note = vi() and "mang mảnh trời về cho thầy" or "bringing sky piece to the teacher"
+            local npc
+            pcall(function()
+                npc = DetectNpc("Mad Scientist")
+            end)
+            if not npc then
+                for _, root in ipairs({ workspace:FindFirstChild("NPCs"), RS:FindFirstChild("NPCs") }) do
+                    for _, m in ipairs(root and root:GetChildren() or {}) do
+                        local n = m.Name:lower()
+                        if n:find("scientist") or n:find("electr") or n:find("teacher") then
+                            npc = m
+                        end
+                    end
+                end
+            end
+            if npc then
+                flyTo(npc:GetPivot().Position + Vector3.new(0, 2, 4), 30)
+                if typeof(piece) == "Instance" then
+                    pcall(function()
+                        LP.Character.Humanoid:EquipTool(piece)
+                    end)
+                end
+                local okQ, q = pcall(function()
+                    return questNameAt and questNameAt(npc:GetPivot().Position)
+                end)
+                -- tên nhiệm vụ của thầy lấy từ bản ghi khi nói chuyện tay: "SkyElectroTeacher"
+                if not (okQ and q) then
+                    okQ, q = true, "SkyElectroTeacher"
+                end
+                if okQ and q then
+                    local ok2, r2 = pcall(function()
+                        return RS.Modules.Net["RF/BonusMomentsGuide"]:InvokeServer("InteractQuestGiver", q)
+                    end)
+                    local desc = tostring(r2)
+                    if type(r2) == "table" then
+                        local parts = {}
+                        for k, v in pairs(r2) do
+                            parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
+                        end
+                        desc = "{" .. table.concat(parts, ", ") .. "}"
+                    end
+                    rlog(("  Electric: báo thầy %s (%s) -> %s %s"):format(npc.Name, tostring(q), tostring(ok2), desc))
+                    pcall(function()
+                        require(RS.DialogueController).close()
+                    end)
+                    c.tries = (c.tries or 0) + 1
+                    if c.tries >= 3 then
+                        -- thầy không nhận: có thể "dòng điện" đã tắt -> bắt tia sét mới rồi mang về ngay
+                        rlog("  Electric: thầy chưa nhận sau 3 lần, bắt tia sét mới rồi mang về ngay")
+                        getgenv().KairoElectricCaught = nil
+                        c.tries = 0
+                        c.loggedPiece = nil
+                        c.newItem = nil
+                        c.invBefore = invNames()
+                    end
+                elseif not c.loggedNpc then
+                    c.loggedNpc = true
+                    rlog("  Electric: tới thầy " .. npc:GetFullName())
+                end
+                task.wait(1.5)
+            else
+                rlog("  Electric: không tìm thấy thầy dạy Electro trong NPCs")
+                task.wait(3)
+            end
+            return true
+        end
+        -- theo dõi đồ mới / thuộc tính mới trên người chơi để biết "mảnh trời" là gì
+        if not c.watch then
+            c.watch = true
+            pcall(function()
+                for _, root in ipairs({ LP.Character, KairoBP() }) do
+                    root.ChildAdded:Connect(function(x)
+                        if CUR and CUR.name == name and x:IsA("Tool") then
+                            rlog("  Electric: có đồ mới: " .. x.Name)
+                        end
+                    end)
+                end
+                LP.AttributeChanged:Connect(function(k)
+                    if CUR and CUR.name == name and k == "TotalNewItems" then
+                        getgenv().KairoElectricCaught = true
+                        rlog("  Electric: đã bắt được Tia Sét (có vật phẩm mới) -> mang về Mad Scientist")
+                    end
+                    if CUR and CUR.name == name and k ~= "DistanceFromIslands" then
+                        rlog("  Electric: thuộc tính người chơi đổi: " .. k .. " = " .. tostring(LP:GetAttribute(k)))
+                    end
+                end)
+                LP.Character.AttributeChanged:Connect(function(k)
+                    if CUR and CUR.name == name and not k:find("Tick") and k ~= "Clashable" and k ~= "AttackingWeaponName" then
+                        rlog("  Electric: thuộc tính nhân vật đổi: " .. k .. " = " .. tostring(LP.Character:GetAttribute(k)))
+                    end
+                end)
+            end)
+        end
+        local ch = MEV[name] and MEV[name].Charge
+        local dc = MEV[name] and MEV[name].Discharge
+        local part = ch and ch.args[1]
+        if typeof(part) == "Instance" and part:IsA("BasePart") and part.Parent and os.clock() - ch.t < 30
+            and not (dc and dc.t > ch.t and dc.args[1] == part) then
+            if not c.loggedPart or c.loggedPart ~= part then
+                c.loggedPart = part
+                rlog("  Electric: đánh đám mây tích điện " .. part:GetFullName())
+            end
+            c.round = c.round or 0
+            if c.lastPart ~= part or os.clock() - (c.lastSwitch or 0) > 25 then
+                c.lastPart = part
+                c.lastSwitch = os.clock()
+                c.round = c.round + 1
+                rlog(("  Electric: lượt %d - %s"):format(c.round, (c.round % 2 == 1) and "đánh mây" or "đứng dưới mây chờ sét đánh"))
+            end
+            if c.round % 2 == 1 then
+                c.note = vi() and "đánh đám mây tích điện" or "hitting charged cloud"
+                standAndHit(part.Position, 8, 4, nil, function()
+                    return Settings[T_FULL] and not skipNow
+                end, part.Position.Y)
+            else
+                -- thử cách khác: đứng ngay dưới đám mây đang tích điện để hứng sét ("dòng điện thô")
+                c.note = vi() and "đứng dưới mây hứng sét" or "standing under cloud for lightning"
+                local under = part.Position - Vector3.new(0, part.Size.Y / 2 + 4, 0)
+                local t0 = os.clock()
+                while os.clock() - t0 < 4 do
+                    toTarget(CFrame.new(under))
+                    task.wait(0.1)
+                end
+            end
+            return true
+        end
+        c.note = vi() and "chờ đám mây tích điện" or "waiting for a charged cloud"
+        return false
+    end
+
+    -- Tavern Brawl (Pirate Village): xin phá cửa -> đứng chỗ phá cửa -> đá cửa -> đánh nhau -> hội đồng -> nhận thưởng ở quầy rượu
+    function STEP.tavernStep(c)
+        local name = "Tavern Brawl"
+        local su = evArgs(name, "Setup")
+        local spots = su and typeof(su[2]) == "table" and su[2] or nil
+        local myIdx = su and su[4]
+        local bartender = su and typeof(su[3]) == "CFrame" and su[3] or nil
+        local door = su and typeof(su[1]) == "CFrame" and su[1] or nil
+        local center = door and door.Position or (bartender and bartender.Position)
+        if center and killMyEnemies(center, 300) then
+            c.note = vi() and "đánh bọn say xỉn" or "fighting brawlers"
+            return true
+        end
+        if evArgs(name, "BrawlersDefeated", 900) or c.claimed then
+            local openD = getgenv().KairoOpenNpcDialogue
+            local P = getgenv().KairoPressDialogueOption
+            -- video: chủ quán "You... you saved me!" -> "Take the brew" (nhận bia) -> về báo Pirate Adventurer
+            if not c.claimed then
+                c.note = vi() and "nhận bia ở chủ quán (Take the brew)" or "taking the brew from the Tavern Owner"
+                if bartender then
+                    flyTo(bartender.Position + Vector3.new(0, 2, 3), 30)
+                end
+                c.claimTries = (c.claimTries or 0) + 1
+                getgenv().KairoHoldDialogue = os.clock() + 20
+                if findNpc("Tavern Owner") and openD and openD(c, "Tavern Owner") then
+                    for _ = 1, 8 do
+                        task.wait(0.7)
+                        getgenv().KairoHoldDialogue = os.clock() + 4
+                        local picked = P and P({ "take the brew", "takethebrew", "brew", "bia", "nhận", "uống" }, { "not yet", "notyet", "chưa", "bỏ qua" })
+                        if picked then
+                            rlog("  Tavern Brawl: chọn " .. tostring(picked))
+                            break
+                        elseif P then
+                            P({}, nil, "PageButton")
+                        end
+                    end
+                end
+                fireLog(c, name, "ClaimReward")
+                task.wait(1.5)
+                if c.claimTries >= 2 then
+                    c.claimed = true
+                    rlog("  Tavern Brawl: đã nhận bia -> về báo Pirate Adventurer")
+                end
+                return true
+            end
+            -- về báo Pirate Adventurer ("You taught those punks a lesson!") để hoàn thành
+            c.note = vi() and "về báo Pirate Adventurer" or "reporting to Pirate Adventurer"
+            local _, ppos = findNpc("Pirate Adventurer")
+            if ppos then
+                flyTo(ppos + Vector3.new(0, 2, 3), 40)
+            end
+            if os.clock() - (c.reportAt or 0) > 10 then
+                c.reportAt = os.clock()
+                c.reportN = (c.reportN or 0) + 1
+                getgenv().KairoHoldDialogue = os.clock() + 20
+                if openD and openD(c, "Pirate Adventurer") then
+                    for _ = 1, 8 do
+                        task.wait(0.7)
+                        getgenv().KairoHoldDialogue = os.clock() + 4
+                        local DT = getgenv().KairoDialogueText
+                        local said = DT and DT() or ""
+                        if #said > 0 and said ~= c.lastSaid then
+                            c.lastSaid = said
+                            rlog("  Tavern Brawl: Pirate Adventurer nói: " .. said:sub(1, 200))
+                        end
+                        local picked = P and P({ "tavern", "quán", "brawl", "punks", "bartender" }, { "bỏ qua", "bỏqua", "quay lại", "quaylại", "leave", "bye" })
+                        if picked then
+                            rlog("  Tavern Brawl: chọn " .. tostring(picked))
+                        elseif P then
+                            P({}, nil, "PageButton")
+                        end
+                    end
+                end
+                if c.reportN >= 5 then
+                    getgenv().KairoSkipReason = "đã đánh xong + nhận bia nhưng Pirate Adventurer chưa nhận (xem log)"
+                    skipNow = true
+                    return false
+                end
+            end
+            return true
+        end
+        if (evArgs(name, "GangUpStart", 300) or evArgs(name, "GangUp", 300)) and os.clock() - (c.gangAt or 0) > 15 then
+            c.gangAt = os.clock()
+            fireLog(c, name, "BeginGangUp")
+            task.wait(2)
+            return true
+        end
+        -- trong trận: quái trong quán không gắn tên mình -> đánh mọi quái còn sống quanh quầy rượu
+        local inFight = evArgs(name, "FightStart", 300) or evArgs(name, "GangUpStart", 300) or evArgs(name, "GangUp", 300)
+        if inFight and bartender then
+            local en = workspace:FindFirstChild("Enemies")
+            local best, bd
+            local seen = {}
+            for _, root in ipairs({ en, RS }) do
+                for _, m in ipairs(root and root:GetChildren() or {}) do
+                    local r = m:IsA("Model") and m:FindFirstChild("HumanoidRootPart")
+                    if r and IsMobAlive(m) then
+                        local d = (r.Position - bartender.Position).Magnitude
+                        if d < 90 then
+                            seen[#seen + 1] = m.Name
+                            -- ưu tiên quái của trận (tên có Tavern/Brawl), rồi tới con gần nhất
+                            local score = d - ((m.Name:find("Tavern") or m.Name:find("Brawl")) and 1000 or 0)
+                            if not bd or score < bd then
+                                best, bd = m, score
+                            end
+                        end
+                    end
+                end
+            end
+            if not c.loggedFoes or os.clock() - c.loggedFoes > 20 then
+                c.loggedFoes = os.clock()
+                rlog("  Tavern Brawl: quái trong quán: " .. (#seen > 0 and table.concat(seen, ", ") or "không có"))
+            end
+            if best then
+                c.note = vi() and ("đánh " .. best.Name .. " trong quán") or ("fighting " .. best.Name)
+                killMob(best, 60)
+                return true
+            end
+        end
+        if evArgs(name, "FightStart", 300) then
+            c.note = vi() and "đang đấu tay đôi, chờ đối thủ" or "duel started"
+            task.wait(1)
+            return true
+        end
+        -- đã đá cửa: game hiện hội thoại "Ai đá cửa?!" rồi mới gửi BeginFight -> gửi thẳng (hội thoại có thể bị đóng)
+        if c.kickedAt and os.clock() - c.kickedAt < 120 then
+            if os.clock() - (c.fightAt or 0) > 5 then
+                c.fightAt = os.clock()
+                local first = not c.fightSent
+                c.fightSent = true
+                pcall(function()
+                    loadedMoment(name):FireServer("BeginFight")
+                end)
+                if first then
+                    rlog("  Tavern Brawl: đã đá cửa -> gửi BeginFight (vào đấu)")
+                end
+            end
+            c.note = vi() and "bắt đầu đấu trong quán" or "starting the brawl"
+            task.wait(1)
+            return true
+        end
+        -- chỉ đi đá cửa khi CHÍNH MÌNH được game cho phá (BreachStart); DoorsBurst có thể là của người khác
+        if evArgs(name, "BreachStart", 300) then
+            local spot = spots and type(myIdx) == "number" and spots[myIdx] or (spots and spots[1])
+            if typeof(spot) == "CFrame" then
+                c.note = vi() and "đứng chỗ phá cửa" or "taking breach spot"
+                flyTo(spot.Position + Vector3.new(0, 2, 0), 20)
+                for _ = 1, 10 do
+                    toTarget(spot + Vector3.new(0, 2, 0))
+                    task.wait(0.1)
+                end
+            end
+            fireLog(c, name, "TakeBreachSpot")
+            task.wait(1)
+            fireLog(c, name, "DoorsKicked")
+            c.kickedAt = os.clock()
+            task.wait(2)
+            return true
+        end
+        -- quán chỉ ồn ào (cho phá cửa) vào một số giờ: Setup[6] / SetAvailable báo có mở hay không
+        local ev = MEV[name] or {}
+        local avail = su and su[6] == true
+        if ev.SetAvailable and (not ev.Setup or ev.SetAvailable.t >= ev.Setup.t) then
+            avail = ev.SetAvailable.args[1] == true
+        end
+        if not avail then
+            c.note = vi() and "quán rượu chưa ồn ào (chờ tới giờ)" or "tavern is quiet (waiting)"
+            if not c.loggedWait then
+                c.loggedWait = true
+                rlog("  Tavern Brawl: quán chưa ồn ào (game báo chưa cho phá cửa) -> làm việc khác, lát quay lại")
+            end
+            mustWait[name] = true
+            getgenv().KairoSkipReason = "quán rượu chưa có bọn cướp quậy (chưa tới giờ)"
+            skipNow = true
+            return false
+        end
+        c.note = vi() and "xin phá cửa quán rượu" or "asking to breach the tavern"
+        if center then
+            flyTo(center + Vector3.new(0, 3, 0), 30)
+        end
+        if not c.lastBreach or os.clock() - c.lastBreach > 8 then
+            c.lastBreach = os.clock()
+            fireLog(c, name, "Breach")
+        end
+        task.wait(1)
+        return evArgs(name, "BreachDenied", 30) == nil
+    end
+
+    -- Chef's Kiss (Pirate Village): mở nồi -> bỏ đủ nguyên liệu theo công thức -> nấu
+    function STEP.chefStep(c)
+        local name = "Chef's Kiss"
+        local pir = workspace.Map:FindFirstChild("Pirate")
+        local cm = pir and pir:FindFirstChild("Cauldron_Moment")
+        local pot = cm and cm:FindFirstChild("Cauldron")
+        local potPos = pot and (pot:IsA("Model") and pot:GetPivot().Position or pot.Position)
+        if not potPos then
+            c.note = vi() and "tìm nồi nấu" or "looking for the cauldron"
+            return false
+        end
+        flyTo(potPos + Vector3.new(0, 3, 6), 30)
+        local ok, st = invokeLog(c, name, "OpenCauldron")
+        if not (ok and type(st) == "table" and type(st.Recipe) == "table") then
+            c.note = vi() and "nồi chưa mở (chờ đầu bếp)" or "cauldron closed (waiting)"
+            return false
+        end
+        local placed = {}
+        for _, m in pairs(st.Placed or {}) do
+            placed[m] = true
+        end
+        if not c.loggedRecipe then
+            c.loggedRecipe = true
+            local parts = {}
+            for _, m in ipairs(st.Recipe) do
+                parts[#parts + 1] = ("%s (có %s)"):format(tostring(m), tostring(st.Owned and st.Owned[m] or 0))
+            end
+            rlog("  Chef's Kiss: công thức: " .. table.concat(parts, ", "))
+        end
+        local missing = {}
+        for _, m in ipairs(st.Recipe) do
+            if not placed[m] then
+                if (st.Owned and st.Owned[m] or 0) <= 0 then
+                    missing[#missing + 1] = tostring(m)
+                else
+                    c.note = (vi() and "bỏ vào nồi: " or "adding: ") .. tostring(m)
+                    local ok2, r2 = invokeLog(c, name, "Insert", m)
+                    if ok2 and type(r2) == "table" then
+                        st = r2
+                    end
+                    task.wait(0.6)
+                end
+            end
+        end
+        if #missing > 0 then
+            rlog("  Chef's Kiss: THIẾU nguyên liệu: " .. table.concat(missing, ", ") .. " -> bỏ qua, lúc rảnh Kairo sẽ tự đi farm")
+            getgenv().KairoChefMissing = missing
+            fireLog(c, name, "CloseCauldron")
+            if CUR and CUR.name == name then
+                skipNow = true
+            end
+            c.missing = true
+            return false
+        end
+        local _, r3 = invokeLog(c, name, "Cook")
+        rlog("  Chef's Kiss: bấm Nấu ăn -> " .. tostring(r3))
+        if r3 == "Cooked" then
+            c.cookedAt = os.clock()
+        end
+        task.wait(1)
+        if r3 == "Cooked" or r3 == "NoChef" then
+            fireLog(c, name, "CloseCauldron")
+        end
+        task.wait(3)
+        return true
+    end
+
+    -- The Clown's Jewels (đảo trời): mây đánh rơi rương -> tới rương "đập xích" -> hạ Strong Brute và đồng bọn -> lấy rương
+    function STEP.clownStep(c)
+        local name = "The Clown's Jewels"
+        local ev = MEV[name] or {}
+        local cs = ev.CloudStruck
+        -- chưa có mây (game tắt sự kiện) và chưa thấy thông báo "A secret cloud has appeared over the Skylands": chờ
+        local sa = ev.SetActive
+        local cloudAt = getgenv().KairoClownCloudAt
+        if (not cs or os.clock() - cs.t > 900) and sa and sa.args[1] == false and not (cloudAt and os.clock() - cloudAt < 600) then
+            mustWait[name] = true
+            getgenv().KairoSkipReason = "chờ thông báo 'A secret cloud has appeared over the Skylands' (mây vàng chưa xuất hiện)"
+            skipNow = true
+            return false
+        end
+        -- video (55:40-56:30): đánh mây lần 1-2 -> "The cloud coughs up a chest and bolts!" (mây bay chỗ khác, phải đuổi theo);
+        -- lần cuối -> "The cloud splits open and the Skylands chest falls out of it!" -> rương rơi xuống làng -> tới rương
+        -- -> hội thoại Smash Chains -> Strong Brute + Sky Bandit từ rương xông ra. Server gửi CloudStruck(..., lần, tổng)
+        -- -> chưa đủ lần mà mây vẫn còn thì ĐUỔI THEO MÂY đánh tiếp, chưa tới rương
+        local struckN = cs and tonumber(cs.args[4]) or 0
+        local struckT = cs and tonumber(cs.args[5]) or 0
+        local cloudLeft = false
+        if cs and struckT > 0 and struckN < struckT then
+            pcall(function()
+                local cf = workspace._WorldOrigin.PersistentParts.ClownJewelsClouds:FindFirstChild("ClownJewelsCloud")
+                if cf then
+                    for _, d in ipairs(cf:IsA("BasePart") and { cf } or cf:GetDescendants()) do
+                        if d:IsA("BasePart") and d.Transparency < 0.9 then
+                            cloudLeft = true
+                            break
+                        end
+                    end
+                end
+            end)
+            if cloudLeft and c.loggedChase ~= struckN then
+                c.loggedChase = struckN
+                rlog(("  Clown's Jewels: mới đánh mây %d/%d lần, mây bay đi -> đuổi theo đánh tiếp"):format(struckN, struckT))
+            end
+        end
+        if not cs or os.clock() - cs.t > 900 or (ev.Poof and ev.Poof.t > cs.t) or cloudLeft then
+            -- theo video: có 1 đám MÂY VÀNG nhỏ bay quanh đền trên trời; đánh nó -> nó "ho ra" rương rồi bay chỗ khác
+            local function yellow(col)
+                return col.R > 0.75 and col.G > 0.65 and col.B < 0.6
+            end
+            local function isYellowCloud(x)
+                local nm = x:GetFullName():lower()
+                -- loại chuông vàng (Lightning God), rương, tượng, người chơi
+                for _, bad in ipairs({ "bell", "chest", "statue", "coin", "podium", "lamp", "light" }) do
+                    if nm:find(bad) then
+                        return false
+                    end
+                end
+                if x:FindFirstAncestorWhichIsA("Model") and x:FindFirstAncestorWhichIsA("Model"):FindFirstChildOfClass("Humanoid") then
+                    return false
+                end
+                local parts = x:IsA("BasePart") and { x } or x:GetDescendants()
+                for _, pt in ipairs(parts) do
+                    if pt:IsA("BasePart") and pt.Transparency < 0.9 and yellow(pt.Color) then
+                        return true
+                    end
+                end
+                return false
+            end
+            local skyC = ISL["Sky"] or ISL["SkyArea2"]
+            local cloud, cd
+            for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+                if x:IsDescendantOf(workspace) then
+                    local px = posOf(x)
+                    -- mây vàng có thể không mang tên "cloud" (log trước chỉ thấy Map.Sky.cloud + CloudPieces.cloudPiece):
+                    -- nhận mọi vật đánh được có màu vàng ở trên trời
+                    if px and px.Y > 200 and isYellowCloud(x) then
+                        local d = math.min((px - ISL["Sky"]).Magnitude, (px - ISL["SkyArea2"]).Magnitude)
+                        if d < 4000 and (not cd or d < cd) then
+                            cloud, cd = x, d
+                        end
+                    end
+                end
+            end
+            if not cloud and os.clock() - (c.yScan or 0) > 15 then
+                c.yScan = os.clock()
+                -- mây vàng có thể không gắn thẻ: tìm theo tên + màu trong toàn bộ game
+                -- chỉ quét các thứ nằm thẳng trong workspace (mây sự kiện do server tạo), không quét cả bản đồ (đỡ giật)
+                for _, ch in ipairs(workspace:GetChildren()) do
+                    if ch.Name ~= "Map" and ch.Name ~= "Enemies" and ch.Name ~= "Characters" and ch.Name ~= "NPCs" and ch.Name ~= "Terrain" then
+                        local list = ch:IsA("BasePart") and { ch } or ch:GetDescendants()
+                        for _, d in ipairs(list) do
+                            if d:IsA("BasePart") and d.Position.Y > 200 and d.Transparency < 0.9 and yellow(d.Color) and isYellowCloud(d) then
+                                c.yCloud = d
+                                break
+                            end
+                        end
+                    end
+                    if c.yCloud then
+                        break
+                    end
+                end
+                if c.yCloud then
+                    rlog("  Clown's Jewels: thấy vật màu vàng trên trời (không gắn thẻ đánh): " .. c.yCloud:GetFullName())
+                end
+            end
+            cloud = cloud or (c.yCloud and c.yCloud.Parent and c.yCloud)
+            if cloud then
+                if c.loggedCloud ~= cloud then
+                    c.loggedCloud = cloud
+                    rlog("  Clown's Jewels: thấy mây vàng " .. cloud:GetFullName() .. " -> đánh cho rơi rương")
+                end
+                c.note = vi() and "đánh mây vàng" or "hitting the yellow cloud"
+                hitThing(cloud, 4)
+                return true
+            end
+            c.note = vi() and "tìm mây vàng quanh đền trên trời" or "looking for the yellow cloud"
+            if not c.loggedWait then
+                c.loggedWait = true
+                local l = {}
+                for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+                    local px = posOf(x)
+                    if px and skyC and (px - skyC).Magnitude < 4000 and #l < 15 then
+                        local bp = x:IsA("BasePart") and x or x:FindFirstChildWhichIsA("BasePart", true)
+                        local col = bp and bp.Color or Color3.new()
+                        l[#l + 1] = ("%s màu(%d,%d,%d) cỡ%s ở(%d,%d,%d)"):format(x:GetFullName(), col.R * 255, col.G * 255, col.B * 255,
+                            bp and ("%dx%dx%d"):format(bp.Size.X, bp.Size.Y, bp.Size.Z) or "?", px.X, px.Y, px.Z)
+                    end
+                end
+                rlog("  Clown's Jewels: chưa thấy mây vàng; vật đánh được trên trời: " .. (#l > 0 and table.concat(l, " | ") or "không có"))
+            end
+            -- game báo sự kiện đang bật (SetActive=true) mà chưa thấy mây: bay vòng quanh đảo trời cho mây tải ra
+            if sa and sa.args[1] == true then
+                local pts = { ISL["Sky"], ISL["SkyArea2"] }
+                c.patrol = ((c.patrol or 0) % #pts) + 1
+                local pt = pts[c.patrol]
+                if pt then
+                    flyTo(pt + Vector3.new(0, 150, 0), 25)
+                end
+                c.patrolN = (c.patrolN or 0) + 1
+                if c.patrolN < 12 then
+                    return true
+                end
+            end
+            return false
+        end
+        local chest = typeof(cs.args[2]) == "CFrame" and cs.args[2].Position or nil
+        local brute = typeof(cs.args[3]) == "CFrame" and cs.args[3].Position or chest
+        if not chest then
+            return false
+        end
+        -- mã game: rương thật là model "ClownJewelsLockedChest" do game tạo, rơi từ mây xuống rồi đặt sát mặt đất
+        -- (chỉnh lại độ cao so với tọa độ server gửi). Hội thoại "Smash Chains" chỉ tự mở khi đứng cách RƯƠNG THẬT <= 35 stud.
+        -- -> tìm model rương thật để đứng đúng chỗ; ghi log vị trí thật so với tọa độ server
+        if not c.chestModel or not c.chestModel.Parent then
+            if os.clock() - (c.chestScanAt or 0) > 3 then
+                c.chestScanAt = os.clock()
+                for _, ch in ipairs(workspace:GetChildren()) do
+                    if ch.Name ~= "Map" and ch.Name ~= "Enemies" and ch.Name ~= "Characters" and ch.Name ~= "NPCs" and ch.Name ~= "Terrain" then
+                        local cand = (ch:IsA("Model") and ch.Name:find("ClownJewels") and ch.Name:find("Chest")) and ch
+                            or ch:FindFirstChild("ClownJewelsLockedChest", true) or ch:FindFirstChild("ClownJewelsChest", true)
+                        if cand then
+                            c.chestModel = cand
+                            break
+                        end
+                    end
+                end
+                if c.chestModel then
+                    local mp = c.chestModel:GetPivot().Position
+                    rlog(("  Clown's Jewels: rương thật %s ở (%d,%d,%d), lệch %d stud so với tọa độ server"):format(
+                        c.chestModel:GetFullName(), mp.X, mp.Y, mp.Z, (mp - chest).Magnitude))
+                elseif not c.loggedNoModel then
+                    c.loggedNoModel = true
+                    rlog("  Clown's Jewels: chưa thấy model rương thật (ClownJewelsLockedChest), dùng tọa độ server")
+                end
+            end
+        end
+        if c.chestModel and c.chestModel.Parent then
+            chest = c.chestModel:GetPivot().Position
+        end
+        -- đang ở rương (có hạn giờ): không để phần săn boss chen ngang (log 22:28: bị dừng 3 phút ngay sau khi rương rơi)
+        local doneEv = ev.Completed
+        if doneEv and doneEv.args[1] == true and doneEv.t > cs.t then
+            -- game đã báo hoàn thành (Completed true) -> thôi đứng ở rương, để vòng chính ghi XONG
+            c.note = vi() and "đã xong, chờ xác nhận" or "done, confirming"
+            return false
+        end
+        if os.clock() - cs.t < 300 then
+            getgenv().KairoSecretCritical = os.clock() + 5
+        end
+        if not c.loggedChest then
+            c.loggedChest = true
+            rlog(("  Clown's Jewels: rương ở %s, lượt %s/%s"):format(tostring(chest), tostring(cs.args[4]), tostring(cs.args[5])))
+        end
+        if ev.ChestReady and ev.ChestReady.t > cs.t then
+            c.note = vi() and "lấy rương" or "collecting chest"
+            for _ = 1, 10 do
+                toTarget(CFrame.new(chest + Vector3.new(0, 2, 0)))
+                task.wait(0.1)
+            end
+            fireLog(c, name, "Collect")
+            task.wait(2)
+            return true
+        end
+        -- hạ bọn cướp quanh rương
+        -- chỉ đánh Strong Brute (giữ chìa khóa) + đàn em Sky Bandit theo rương. Lần trước đánh nhầm Dark Master (quái thường của đảo trời)
+        local en = workspace:FindFirstChild("Enemies")
+        local best, bd, bestBrute
+        for _, m in ipairs(en and en:GetChildren() or {}) do
+            local hr = m:IsA("Model") and m:FindFirstChild("HumanoidRootPart")
+            local nm = m.Name:lower()
+            if hr and IsMobAlive(m) and not nm:find("dark master") then
+                local d = math.min((hr.Position - chest).Magnitude, (hr.Position - brute).Magnitude)
+                local isBrute = nm:find("brute") ~= nil
+                local isBandit = nm:find("bandit") ~= nil
+                if (isBrute and d < 300) or (isBandit and d < 80) then
+                    -- Strong Brute luôn ưu tiên trước
+                    if (isBrute and not bestBrute) or ((isBrute == (bestBrute ~= nil)) and (not bd or d < bd)) then
+                        best, bd = m, d
+                        bestBrute = isBrute and m or bestBrute
+                    end
+                end
+            end
+        end
+        -- mã game (The_Clowns_Jewels): bọn giữ rương gắn thẻ "ClownJewelsGuard", thuộc tính LocalEnemy = TÊN người chơi sở hữu.
+        -- Lính của người khác bị game xóa ruột trên máy mình (không đánh được). Log 12:05: IsBruteActive=true mà quanh rương
+        -- không có NPC nào -> tìm theo thẻ ở mọi nơi (kể cả ReplicatedStorage = chưa nạp vì ở xa) và chỉ đánh lính của mình
+        if not bestBrute and c.provoked then
+            local CS = game:GetService("CollectionService")
+            local myName = game:GetService("Players").LocalPlayer.Name
+            local seen, rows, gPick, gScore, gFar = {}, {}, nil, nil, nil
+            local function look(m)
+                if seen[m] or not m:IsA("Model") then
+                    return
+                end
+                seen[m] = true
+                local le = m:GetAttribute("LocalEnemy")
+                local tagged = m:HasTag("ClownJewelsGuard")
+                local nm = m.Name:lower()
+                if not tagged and le == nil and not nm:find("brute") then
+                    return
+                end
+                local hm = m:FindFirstChildOfClass("Humanoid")
+                local hr = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                local pos = hr and hr.Position
+                if not pos then
+                    pcall(function()
+                        pos = m:GetPivot().Position
+                    end)
+                end
+                local mine = le == nil or tostring(le) == myName
+                local alive = hm ~= nil and hm.Health > 0
+                rows[#rows + 1] = ("%s le=%s mine=%s tag=%s hp=%s/%s pos=%s d=%d"):format(m:GetFullName(), tostring(le), tostring(mine), tostring(tagged),
+                    hm and tostring(math.floor(hm.Health)) or "-", hm and tostring(math.floor(hm.MaxHealth)) or "-",
+                    pos and ("(%d,%d,%d)"):format(pos.X, pos.Y, pos.Z) or "?", pos and (pos - chest).Magnitude or -1)
+                if mine and (alive or not hm) then
+                    local inWs = m:IsDescendantOf(workspace)
+                    local score = (nm:find("brute") and 1e9 or 0) + (hm and hm.MaxHealth or 0)
+                    if inWs and (alive or not hm) then   -- không có Humanoid (NPC tự làm) vẫn đánh
+                        if not gScore or score > gScore then
+                            gPick, gScore = m, score
+                        end
+                    elseif pos and not inWs then
+                        gFar = gFar or pos
+                    end
+                end
+            end
+            for _, m in ipairs(CS:GetTagged("ClownJewelsGuard")) do
+                look(m)
+            end
+            for _, m in ipairs(game:GetService("ReplicatedStorage"):GetChildren()) do
+                look(m)
+            end
+            for _, m in ipairs(en and en:GetChildren() or {}) do
+                look(m)
+            end
+            -- ảnh người dùng: tên "Kẻ hung dữ mạnh mẽ [Cấp 175]" hiện NGAY cạnh nhân vật mà không quét ra -> tìm theo chữ trên đầu NPC
+            if not gPick and os.clock() - (c.labelScanAt or 0) > 3 then
+                c.labelScanAt = os.clock()
+                c.labelHits = {}
+                local me = hrp() and hrp().Position
+                for _, d in ipairs(workspace:GetDescendants()) do
+                    if d:IsA("TextLabel") then
+                        local t = d.Text:lower()
+                        if t:find("brute") or t:find("hung dữ") or t:find("strong") or t:find("cấp 175") or t:find("lv. 175") or t:find("level 175") then
+                            local m = d:FindFirstAncestorOfClass("Model")
+                            local gui = d:FindFirstAncestorWhichIsA("BillboardGui")
+                            local ad = gui and gui.Adornee
+                            if ad and not m then
+                                m = ad:IsA("Model") and ad or ad:FindFirstAncestorOfClass("Model")
+                            end
+                            if m and not game:GetService("Players"):GetPlayerFromCharacter(m) then
+                                local hm = m:FindFirstChildOfClass("Humanoid")
+                                local pp = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                                local pos = pp and pp.Position
+                                c.labelHits[#c.labelHits + 1] = m
+                                rows[#rows + 1] = ("CHỮ '%s' -> %s [%s] hum=%s hp=%s le=%s tag=%s d=%s"):format(d.Text, m:GetFullName(), m.ClassName, tostring(hm ~= nil),
+                                    hm and tostring(math.floor(hm.Health)) or "-", tostring(m:GetAttribute("LocalEnemy")), tostring(m:HasTag("ClownJewelsGuard")),
+                                    (pos and me) and tostring(math.floor((pos - me).Magnitude)) or "?")
+                            end
+                        end
+                    end
+                end
+            end
+            if not gPick and c.labelHits then
+                for _, m in ipairs(c.labelHits) do
+                    local hm = m:FindFirstChildOfClass("Humanoid")
+                    local le = m:GetAttribute("LocalEnemy")
+                    if m.Parent and (not hm or hm.Health > 0) and (le == nil or tostring(le) == myName) then
+                        gPick = m
+                        break
+                    end
+                end
+            end
+            if os.clock() - (c.guardLogAt or 0) > 10 then
+                c.guardLogAt = os.clock()
+                rlog("  Clown's Jewels: tôi=" .. myName .. " | lính giữ rương (thẻ ClownJewelsGuard / RS): "
+                    .. (#rows > 0 and table.concat(rows, " || ", 1, math.min(#rows, 8)) or "không có"))
+            end
+            if gPick then
+                bestBrute, best = gPick, gPick
+                if c.loggedGuard ~= gPick then
+                    c.loggedGuard = gPick
+                    rlog("  Clown's Jewels: đánh lính giữ rương của mình: " .. gPick:GetFullName())
+                end
+            elseif gFar then
+                if os.clock() - (c.farLogAt or 0) > 10 then
+                    c.farLogAt = os.clock()
+                    rlog(("  Clown's Jewels: lính giữ rương của mình còn trong ReplicatedStorage (chưa nạp) ở (%d,%d,%d) -> bay tới cho game nạp"):format(gFar.X, gFar.Y, gFar.Z))
+                end
+                c.note = vi() and "tìm lính giữ rương" or "finding chest guards"
+                flyTo(gFar + Vector3.new(0, 5, 0), 20)
+                return true
+            end
+        end
+        -- log + video 06:10: Strong Brute ("Kẻ hung dữ mạnh mẽ" Cấp 175) đứng ngay cạnh rương mà Kairo không nhận ra
+        -- (tên model không có chữ "brute" hoặc không nằm trong Enemies) -> quét mọi NPC có máu quanh rương / quanh mình
+        if not bestBrute and c.provoked then
+            local me = hrp() and hrp().Position
+            local cands, pick, pickScore = {}, nil, nil
+            local function consider(m)
+                if not m:IsA("Model") or game:GetService("Players"):GetPlayerFromCharacter(m) then
+                    return
+                end
+                local hm = m:FindFirstChildOfClass("Humanoid")
+                local hr = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                if not (hm and hr and hm.Health > 0) then
+                    return
+                end
+                local d = math.min((hr.Position - chest).Magnitude, me and (hr.Position - me).Magnitude or 1e9)
+                -- mã game: IsBruteActive=true = bọn cướp theo rương "vẫn còn đứng", thủ lĩnh giữ chìa khóa.
+                -- log 06:00: bọn Sky Bandit đứng cách rương ~210 stud -> mở rộng tầm tìm lên 400 khi đã gửi BeginFight 3 lần
+                local radius = (c.beginN or 0) >= 3 and 400 or 150
+                if d > radius then
+                    return
+                end
+                local nm = (m.Name .. " " .. tostring(hm.DisplayName)):lower()
+                -- quái thường của đảo trời (Dark Master, Royal Squad, Royal Soldier) không phải bọn giữ chìa khóa
+                if nm:find("dark master") or nm:find("royal") or nm:find("hoàng gia") then
+                    return
+                end
+                if not c.attrLogged then
+                    c.attrLogged = {}
+                end
+                if not c.attrLogged[m] then
+                    c.attrLogged[m] = true
+                    local at = {}
+                    for k, v in pairs(m:GetAttributes()) do
+                        at[#at + 1] = k .. "=" .. tostring(v)
+                    end
+                    rlog(("  Clown's Jewels: NPC %s[%s] máu=%d d=%d thuộc tính: %s"):format(m.Name, tostring(hm.DisplayName),
+                        hm.MaxHealth, d, #at > 0 and table.concat(at, ", "):sub(1, 200) or "không có"))
+                end
+                cands[#cands + 1] = ("%s[%s] máu=%d d=%d"):format(m:GetFullName(), tostring(hm.DisplayName), hm.MaxHealth, d)
+                local score = (nm:find("brute") or nm:find("hung") or nm:find("strong") or nm:find("mạnh")) and 1e9 or hm.MaxHealth
+                -- IsBruteActive=true mà gửi BeginFight 3 lần vẫn không thấy Strong Brute: hạ bọn Sky Bandit quanh rương trước
+                -- (log 21:47: 2 tên Sky Bandit đứng ngay rương, Kairo chỉ đứng chờ 5 phút)
+                if not nm:find("sky bandit") or score >= 1e9 or (c.beginN or 0) >= 3 then
+                    if not pickScore or score > pickScore then
+                        pick, pickScore = m, score
+                    end
+                end
+            end
+            for _, m in ipairs(en and en:GetChildren() or {}) do
+                consider(m)
+            end
+            for _, m in ipairs(workspace:GetChildren()) do
+                if m:IsA("Model") and m:FindFirstChildOfClass("Humanoid") then
+                    consider(m)
+                end
+            end
+            local wo = workspace:FindFirstChild("_WorldOrigin")
+            for _, m in ipairs(wo and wo:GetDescendants() or {}) do
+                if m:IsA("Humanoid") and m.Parent then
+                    consider(m.Parent)
+                end
+            end
+            if os.clock() - (c.candLogAt or 0) > 10 then
+                c.candLogAt = os.clock()
+                rlog("  Clown's Jewels: NPC có máu quanh rương: " .. (#cands > 0 and table.concat(cands, " | ", 1, math.min(#cands, 8)) or "không có"))
+            end
+            if pick then
+                bestBrute, best = pick, pick
+                if c.loggedPick ~= pick then
+                    c.loggedPick = pick
+                    rlog("  Clown's Jewels: coi là Strong Brute: " .. pick:GetFullName())
+                end
+            end
+        end
+        if not c.loggedMobs and c.provoked then
+            c.loggedMobs = true
+            local l = {}
+            for _, m in ipairs(en and en:GetChildren() or {}) do
+                local hr = m:IsA("Model") and m:FindFirstChild("HumanoidRootPart")
+                if hr and (hr.Position - chest).Magnitude < 300 then
+                    l[#l + 1] = ("%s(%d)"):format(m.Name, (hr.Position - chest).Magnitude)
+                end
+            end
+            rlog("  Clown's Jewels: quái quanh rương: " .. (#l > 0 and table.concat(l, ", ") or "không có"))
+        end
+        -- mã game: chọn "Smash Chains" -> Provoke -> trang lời thoại Strong Brute -> HẾT lời thoại mới gửi BeginFight.
+        -- Log 00:30: chọn xong nhưng trận không bắt đầu, Kairo đánh mãi Sky Bandit thường của đảo.
+        -- -> chưa thấy Strong Brute: lật hết lời thoại + gửi lại BeginFight mỗi 6 giây
+        if c.provoked and not bestBrute and os.clock() - (c.beginAt or 0) > 6 and (c.beginN or 0) < 10 then
+            c.beginAt = os.clock()
+            c.beginN = (c.beginN or 0) + 1
+            local P = getgenv().KairoPressDialogueOption
+            for _ = 1, 4 do
+                getgenv().KairoHoldDialogue = os.clock() + 3
+                if P then
+                    pcall(P, {}, nil, "PageButton")
+                end
+                task.wait(0.4)
+            end
+            local _, act = invokeLog(c, name, "IsBruteActive")
+            fireLog(c, name, "BeginFight")
+            rlog(("  Clown's Jewels: chưa thấy Strong Brute -> lật lời thoại + gửi BeginFight (lần %d, IsBruteActive=%s)"):format(c.beginN, tostring(act)))
+        end
+        if best and not bestBrute and c.provoked then
+            c.banditN = (c.banditN or 0) + 1
+        end
+        if best and c.provoked and (bestBrute or (c.banditN or 0) <= ((c.beginN or 0) >= 3 and 400 or 6)) then
+            c.note = (vi() and "hạ " or "fighting ") .. best.Name
+            if c.lastFight ~= best then
+                c.lastFight = best
+                rlog("  Clown's Jewels: đánh " .. best.Name)
+            end
+            killMob(best, 60)
+            return true
+        end
+        if c.provoked and os.clock() - (c.provokedAt or 0) > 8 then
+            -- chưa thấy Strong Brute: mở hội thoại rương như người chơi (Smash Chains) rồi gửi lại
+            c.provoked = false
+        end
+        c.note = vi() and "đập xích rương" or "smashing chest chains"
+        flyTo(chest + Vector3.new(0, 3, 8), 30)
+        do
+            local r = hrp()
+            if r and not c.loggedStand then
+                c.loggedStand = true
+                rlog(("  Clown's Jewels: đứng cách rương %d stud (hội thoại tự mở khi <= 35)"):format((r.Position - chest).Magnitude))
+            end
+        end
+        fireLog(c, name, "Provoke")
+        task.wait(1)
+        fireLog(c, name, "BeginFight")
+        c.provoked = true
+        c.provokedAt = os.clock()
+        task.wait(2)
+        return true
+    end
+
+    -- Evil Slimes (Magma Village): đánh mạch phun SlimeGeyser -> trận slime bắt đầu -> hạ slime của mình
+    function STEP.slimeStep(c)
+        local name = "Evil Slimes"
+        local ev = MEV[name] or {}
+        local geyser
+        local mag = workspace.Map:FindFirstChild("Magma") or workspace.Map
+        local loc = mag:FindFirstChild("BonusMoment_Locations", true)
+        geyser = loc and loc:FindFirstChild("SlimeGeyser")
+        local gp
+        if geyser then
+            local okP, pp = pcall(function()
+                return geyser:IsA("Model") and geyser:GetPivot().Position or geyser.Position
+            end)
+            gp = okP and pp or nil
+        end
+        if not gp and ev.Setup and typeof(ev.Setup.args[1]) == "CFrame" then
+            gp = ev.Setup.args[1].Position
+        end
+        if gp and killMyEnemies(gp, 400) then
+            c.note = vi() and "hạ slime" or "fighting slimes"
+            return true
+        end
+        if not gp then
+            c.note = vi() and "tìm mạch phun slime" or "looking for slime geyser"
+            return false
+        end
+        if not c.loggedG then
+            c.loggedG = true
+            rlog("  Evil Slimes: mạch phun ở " .. tostring(gp) .. (geyser and (" (" .. geyser:GetFullName() .. ")") or ""))
+        end
+        local gh = ev.GeyserHit
+        if gh and (not c.lastHitLog or c.lastHitLog ~= gh.t) then
+            c.lastHitLog = gh.t
+            rlog(("  Evil Slimes: đánh trúng mạch phun %s/%s"):format(tostring(gh.args[1]), tostring(gh.args[2])))
+        end
+        c.tries = (c.tries or 0) + 1
+        if c.tries > 15 and not gh then
+            c.note = vi() and "mạch phun chưa nhận đòn (chờ)" or "geyser not active (waiting)"
+            return false
+        end
+        c.note = vi() and "đánh mạch phun slime" or "hitting slime geyser"
+        local tgt = geyser and (geyser:IsA("BasePart") and geyser or geyser:FindFirstChildWhichIsA("BasePart", true))
+        if tgt then
+            hitThing(tgt)
+        else
+            standAndHit(gp, 6, 4, nil, function()
+                return Settings[T_FULL] and not skipNow
+            end, gp.Y)
+        end
+        return true
+    end
+
+    -- Crowd Favorite (Colosseum): game hiện bia "Ring" (chỉ mình thấy) -> đánh trúng bia nhiều lần trước khi hết giờ
+
+    -- ===== Echoes Through the Clouds (Skylands trên): chuông vàng -> nhịp chuông theo loại vũ khí -> Lightning God (Awakened) =====
+    -- video người chơi gửi: nói chuyện NPC Skylands trên (Sky Quest Giver 2) -> chuông vàng SÁNG lên -> đánh chuông -> game gõ một
+    -- chuỗi nốt (mỗi nốt = 1 loại vũ khí: Melee/Sword/Fruit/Gun) -> đánh lại ĐÚNG LOẠI VŨ KHÍ, ĐÚNG NHỊP -> Lightning God thức.
+    -- Lightning God miễn sát thương vật lý -> phải bật Haki vũ trang ("Cường Hóa", phím J). Chỉ cần gây sát thương là được tính.
+    -- Mã game: Listen(notes, Start, Beat, Perfect=0.18, Good=0.38): nốt i phải đánh lúc Start + (i-1)*Beat (giờ server), lệch tối đa ±0.38s
+    function STEP.echoStep(c)
+        local name = "Echoes Through the Clouds"
+        local ev = MEV[name] or {}
+        local sky2 = workspace.Map:FindFirstChild("SkyArea2")
+        local bellM = sky2 and sky2:FindFirstChild("Golden Bell")
+        local bell = bellM and (bellM:FindFirstChild("Bell", true) or bellM:FindFirstChildWhichIsA("BasePart", true))
+        -- ghi các sự kiện mới của chuông
+        for _, k in ipairs({ "Glow", "Listen", "Note", "Early", "Muted", "Echo", "Finale", "Witness", "Wake", "Chime" }) do
+            local e = ev[k]
+            if e and c["seen" .. k] ~= e.t then
+                c["seen" .. k] = e.t
+                local parts = {}
+                for i = 1, math.min(#e.args, 6) do
+                    parts[#parts + 1] = fmtArg(e.args[i])
+                end
+                rlog(("  Echoes: sự kiện %s %s"):format(k, table.concat(parts, ", ")))
+            end
+        end
+        -- 1) boss đã thức: log 13:00 tên thật là "Thunder God". Khi chuông CÒN SÁNG boss miễn sát thương -> chưa đánh, lo chuông trước
+        local glowNow = ev.Glow and ev.Glow.args[1] == true
+        local en = workspace:FindFirstChild("Enemies")
+        for _, m in ipairs(en and en:GetChildren() or {}) do
+            local mn = m.Name:lower()
+            if not glowNow and (mn:find("thunder") or mn:find("lightning")) and IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart") then
+                getgenv().KairoSecretCritical = os.clock() + 5
+                pcall(function()
+                    if not LP.Character:FindFirstChild("HasBuso") then
+                        game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Buso")
+                    end
+                end)
+                if c.loggedGod ~= m then
+                    c.loggedGod = m
+                    rlog("  Echoes: chuông đã xong, " .. m.Name .. " hết miễn sát thương -> bật Haki vũ trang và đánh (chỉ cần gây sát thương là được tính)")
+                end
+                c.note = (vi() and "đánh " or "fighting ") .. m.Name
+                killMob(m, 30)
+                return true
+            end
+        end
+        if not bell then
+            c.note = vi() and "tìm chuông vàng" or "looking for the golden bell"
+            local r = hrp()
+            if r and ISL["SkyArea2"] and (r.Position - ISL["SkyArea2"]).Magnitude > 300 then
+                flyTo(ISL["SkyArea2"] + Vector3.new(0, 10, 0), 30)
+            end
+            return false
+        end
+        local bp = bell.Position
+        -- video 07:47: đứng tọa độ chuông +7 bị lọt VÀO TRONG chuông -> đứng ngoài khối chuông (theo kích thước model), cách mép 6 stud
+        if not c.stand then
+            local okB, _bcf, bsz = pcall(function()
+                return bellM:GetBoundingBox()
+            end)
+            -- log 23:00: đứng ngoài khối CẢ MODEL (63x47, gồm cả bệ) = cách chuông ~38 stud -> đấm/chém không tới chuông, chỉ súng tới.
+            -- -> tính theo khối CHÍNH CÁI CHUÔNG, đứng cách mép 3 stud cho đòn cận chiến chạm được
+            if bell:IsA("BasePart") then
+                okB, bsz = true, bell.Size
+            end
+            local half = okB and math.max(bsz.X, bsz.Z) / 2 or 10
+            half = math.min(half, 12)
+            local r = hrp()
+            local dir = r and Vector3.new(r.Position.X - bp.X, 0, r.Position.Z - bp.Z) or Vector3.new(0, 0, 1)
+            dir = dir.Magnitude > 1 and dir.Unit or Vector3.new(0, 0, 1)
+            c.stand = Vector3.new(bp.X, bp.Y, bp.Z) + dir * (half + 3)
+            rlog(("  Echoes: chuông ở (%d,%d,%d), cỡ model %s -> đứng ngoài ở (%d,%d,%d)"):format(bp.X, bp.Y, bp.Z,
+                okB and ("%dx%dx%d"):format(bsz.X, bsz.Y, bsz.Z) or "?", c.stand.X, c.stand.Y, c.stand.Z))
+        end
+        local stand = c.stand
+        local look = CFrame.lookAt(stand, Vector3.new(bp.X, stand.Y, bp.Z))
+        -- 2) có lượt nhịp mới (Listen): đánh đúng loại vũ khí, đúng thời điểm
+        local li = ev.Listen
+        -- log 23:00:41: Listen đến CÙNG LÚC với Witness = lượt của người chơi khác (mình chỉ đứng xem) -> không đánh theo lượt đó
+        local wi = ev.Witness
+        if li and li.t ~= c.playedListen and wi and math.abs(wi.t - li.t) < 1 then
+            c.playedListen = li.t
+            rlog("  Echoes: lượt nhịp này của người chơi khác (game gửi kèm Witness) -> mình đánh chuông để có lượt riêng")
+            li = nil
+        end
+        if li and li.t ~= c.playedListen and type(li.args[1]) == "table" and type(li.args[2]) == "number" and type(li.args[3]) == "number" then
+            c.playedListen = li.t
+            getgenv().KairoSecretCritical = os.clock() + 30
+            local notes, start, beat = li.args[1], li.args[2], li.args[3]
+            local good = type(li.args[5]) == "number" and li.args[5] or 0.38
+            local WMAP = { Melee = "Melee", Sword = "Sword", Fruit = "Blox Fruit", ["Blox Fruit"] = "Blox Fruit", Gun = "Gun" }
+            local seq = {}
+            for _, n in ipairs(notes) do
+                local nm = type(n) == "table" and (n.Weapon or n.Type or n.Kind or n[1]) or n
+                seq[#seq + 1] = tostring(nm)
+            end
+            rlog(("  Echoes: lượt nhịp: %s | nhịp %.2fs, bắt đầu sau %.2fs, lệch cho phép ±%.2fs"):format(
+                table.concat(seq, ", "), beat, start - workspace:GetServerTimeNow(), good))
+            for i, w in ipairs(seq) do
+                local wt = WMAP[w] or "Melee"
+                local tHit = start + (i - 1) * beat
+                while workspace:GetServerTimeNow() < tHit - 0.5 and Settings[T_FULL] do
+                    toTarget(look)
+                    task.wait(0.03)
+                end
+                pcall(equiptool, NameWeapon(wt)) -- cầm sẵn đúng loại vũ khí trước nốt
+                while workspace:GetServerTimeNow() < tHit - 0.1 and Settings[T_FULL] do
+                    toTarget(look)
+                    task.wait()
+                end
+                local tSend = workspace:GetServerTimeNow()
+                m1(wt, bp)
+                task.delay(0.9, function()
+                    local nt = ev.Note
+                    rlog(("  Echoes: nốt %d/%d %s: đánh lệch %+.2fs | kết quả game: %s"):format(i, #seq, wt, tSend - tHit,
+                        nt and (os.clock() - nt.t < 1.5) and (function()
+                            local t = {}
+                            for k = 1, 8 do
+                                t[k] = tostring(nt.args[k])
+                            end
+                            return table.concat(t, ", ")
+                        end)() or "chưa thấy"))
+                end)
+            end
+            task.wait(1.5)
+            return true
+        end
+        -- 3) chuông đang sáng (Glow true) hoặc vừa có người gõ: tới chuông, đánh một phát để bắt đầu
+        local glow = ev.Glow and ev.Glow.args[1] == true
+        if glow or (li and os.clock() - li.t < 30) then
+            getgenv().KairoSecretCritical = os.clock() + 10
+            c.note = vi() and "đánh chuông vàng để bắt đầu" or "ringing the golden bell"
+            -- log 13:00: chỉ thấy Chime của người khác, KHÔNG có Listen cho mình -> lượt nhịp chỉ gửi cho người tự đánh chuông.
+            -- -> đứng sát chuông, cứ 6 giây đánh 1 phát (khi chưa có lượt nhịp nào trong 12 giây gần nhất)
+            local recentListen = li and os.clock() - li.t < 12
+            if not recentListen and os.clock() - (c.ringAt or 0) > 6 then
+                c.ringAt = os.clock()
+                c.ringN = (c.ringN or 0) + 1
+                if c.ringN % 5 == 0 then
+                    rlog(("  Echoes: đã đánh chuông %d lần mà chưa nhận lượt nhịp nào"):format(c.ringN))
+                end
+                if not c.loggedRing then
+                    c.loggedRing = true
+                    rlog(("  Echoes: chuông vàng đang sáng ở (%d,%d,%d) -> đánh chuông để nghe nhịp"):format(bp.X, bp.Y, bp.Z))
+                end
+                for _ = 1, 8 do
+                    toTarget(look)
+                    task.wait(0.05)
+                end
+                m1("Melee", bp)
+            else
+                toTarget(look)
+            end
+            task.wait(0.3)
+            return true
+        end
+        -- 4) chuông chưa sáng: theo video phải nói chuyện NPC Skylands trên rồi chuông mới sáng -> hỏi lại mỗi 60s, chờ cạnh chuông tối đa 8 phút
+        c.waitSince = c.waitSince or os.clock()
+        if os.clock() - (c.askAt or 0) > 60 then
+            c.askAt = os.clock()
+            -- log 07:47: hỏi NPC quanh điểm đứng của đảo (cách chuông ~2600 stud) -> không có NPC nào trong 1500 stud, không nói chuyện được.
+            -- -> tìm NPC nhiệm vụ gần CHUÔNG, bay tới, mở hội thoại như người chơi (kèm hỏi tin đồn)
+            -- ảnh người chơi gửi (video hướng dẫn): NPC cần nói chuyện là "Sky Quest Giver 2" (bệ tròn vàng, nơi nhận Temple Intel)
+            local hra = getgenv().KairoHearRumorAt
+            local npc, npos
+            local _, sq2 = findNpc("Sky Quest Giver 2")
+            if sq2 then
+                npc, npos = "Sky Quest Giver 2", sq2
+                flyTo(sq2 + Vector3.new(0, 2, 4), 40)
+                -- log 19:00:18: hội thoại tin đồn bị "tự đóng" (đang săn boss) rồi mở lại thất bại -> giữ hội thoại suốt lúc nói chuyện
+                getgenv().KairoHoldDialogue = os.clock() + 40
+                if hra then
+                    hra("EchoesBell", sq2) -- hỏi tin đồn đúng NPC này (gần nhất với chính vị trí của nó)
+                end
+            elseif hra then
+                rlog("  Echoes: chưa thấy Sky Quest Giver 2 -> nói chuyện NPC nhiệm vụ gần chuông")
+                npc, npos = hra("EchoesBell", bp)
+            end
+            if npc then
+                rlog(("  Echoes: nói chuyện %s ở (%d,%d,%d) để chuông sáng"):format(tostring(npc), npos.X, npos.Y, npos.Z))
+                local openD = getgenv().KairoOpenNpcDialogue
+                getgenv().KairoHoldDialogue = os.clock() + 8
+                if openD and openD(c, npc) then
+                    local P = getgenv().KairoPressDialogueOption
+                    for _ = 1, 6 do
+                        task.wait(0.7)
+                        getgenv().KairoHoldDialogue = os.clock() + 3
+                        local DT = getgenv().KairoDialogueText
+                        local said = DT and DT() or ""
+                        if #said > 0 and said ~= c.lastSaid then
+                            c.lastSaid = said
+                            rlog("  Echoes: NPC nói: " .. said:sub(1, 200))
+                        end
+                        if P and not P({ "rumor", "tin đồn", "tinđồn", "bell", "chuông" }, { "bỏ qua", "bỏqua" }) then
+                            P({}, nil, "PageButton")
+                        end
+                    end
+                end
+            end
+            if not c.loggedWait then
+                c.loggedWait = true
+                rlog("  Echoes: chuông chưa sáng -> đã nói chuyện NPC gần chuông, chờ cạnh chuông (tối đa 8 phút)")
+            end
+        end
+        if not c.hunt and os.clock() - c.waitSince > 480 then
+            rlog("  Echoes: chờ 8 phút chuông vẫn chưa sáng -> làm việc khác, lát quay lại")
+            mustWait[name] = true
+            getgenv().KairoSkipReason = "chuông vàng chưa sáng (chưa tới lượt)"
+            skipNow = true
+            return false
+        end
+        c.note = (vi() and "chờ chuông vàng sáng (%d/8 phút)" or "waiting for the golden bell (%d/8 min)"):format(math.floor((os.clock() - c.waitSince) / 60))
+        local r = hrp()
+        if r and (r.Position - stand).Magnitude > 20 then
+            flyTo(stand, 30)
+        end
+        task.wait(1)
+        return true
+    end
+    function STEP.crowdStep(c)
+        -- video (38:05-40:30): nghe tin đồn Colosseum Quest Giver -> vào giữa đấu trường đánh cái bia (hình tròn đỏ trắng)
+        -- -> "The crowd gathers! Chase the targets and fill the meter before time runs out" -> bắn các bia nhỏ (bia chạy chỗ khác
+        -- sau mỗi phát) tới khi đầy thanh -> "The crowd roars for you! Claim your reward from the quest giver" -> về Quest Giver
+        local name = "Crowd Favorite"
+        local ev = MEV[name] or {}
+        -- chỉ làm khi có chữ đỏ "A roar of excitement echoes from the Colosseum" (hoặc Quest Giver đang có tin đồn về đám đông)
+        local roarAt = getgenv().KairoCrowdAt
+        local lr = (getgenv().KairoLastRumor or {})["Colosseum"]
+        local rumorOn = lr and os.clock() - lr.t < 600 and lr.text:lower():find("crowd")
+        local going = ev.ShowTarget or ev.Started or ev.Succeeded
+        if not going and not (roarAt and os.clock() - roarAt < 900) and not rumorOn then
+            -- video: phải Ở LẠI đấu trường một lúc thì mới hiện chữ đỏ -> đứng cạnh Colosseum Quest Giver chờ (tối đa 10 phút),
+            -- cứ 60 giây hỏi lại Quest Giver xem đã có tin đồn chưa
+            c.hangSince = c.hangSince or os.clock()
+            local waited = os.clock() - c.hangSince
+            if not c.loggedHang then
+                c.loggedHang = true
+                rlog("  Crowd Favorite: chưa có chữ đỏ -> đứng ở đấu trường chờ (theo video phải ở đây một lúc), tối đa 10 phút")
+            end
+            if waited > 600 then
+                rlog("  Crowd Favorite: chờ 10 phút ở đấu trường vẫn chưa có chữ đỏ -> làm việc khác, lát quay lại")
+                mustWait[name] = true
+                getgenv().KairoSkipReason = "đứng đấu trường 10 phút chưa có chữ đỏ 'A roar of excitement'"
+                skipNow = true
+                return false
+            end
+            local _, qpos = findNpc("Colosseum Quest Giver")
+            if qpos then
+                flyTo(qpos + Vector3.new(0, 2, 6), 30)
+            end
+            if os.clock() - (c.reAskAt or c.hangSince) > 60 then
+                c.reAskAt = os.clock()
+                local hr = getgenv().KairoHearRumor
+                if hr then
+                    hr("Colosseum")
+                end
+            end
+            c.note = (vi() and "đứng ở đấu trường chờ chữ đỏ (%d/10 phút)" or "waiting at the Colosseum for the red message (%d/10 min)"):format(math.floor(waited / 60))
+            task.wait(2)
+            return true
+        end
+        for _, k in ipairs({ "ShowTarget", "Intro", "Started", "Hit", "Miss", "Flee", "Succeeded", "Failed", "Break" }) do
+            local e = ev[k]
+            if e and c["seen" .. k] ~= e.t then
+                c["seen" .. k] = e.t
+                rlog(("  Crowd Favorite: sự kiện %s %s"):format(k, e.args[1] ~= nil and fmtArg(e.args[1]) or ""))
+            end
+        end
+        -- 3) xong thử thách: về Colosseum Quest Giver nhận thưởng
+        if ev.Succeeded and (not ev.Started or ev.Succeeded.t >= ev.Started.t) then
+            c.note = vi() and "về Colosseum Quest Giver nhận thưởng" or "claiming reward from Colosseum Quest Giver"
+            local qn = "Colosseum Quest Giver"
+            local _, qpos = findNpc(qn)
+            if qpos then
+                flyTo(qpos + Vector3.new(0, 2, 3), 40)
+            end
+            if os.clock() - (c.rewardAt or 0) > 10 then
+                c.rewardAt = os.clock()
+                c.rewardN = (c.rewardN or 0) + 1
+                local openD = getgenv().KairoOpenNpcDialogue
+                local P = getgenv().KairoPressDialogueOption
+                getgenv().KairoHoldDialogue = os.clock() + 20
+                if openD and openD(c, qn) then
+                    for _ = 1, 8 do
+                        task.wait(0.7)
+                        getgenv().KairoHoldDialogue = os.clock() + 4
+                        local DT = getgenv().KairoDialogueText
+                        local said = DT and DT() or ""
+                        if #said > 0 and said ~= c.lastSaid then
+                            c.lastSaid = said
+                            rlog("  Crowd Favorite: Quest Giver nói: " .. said:sub(1, 200))
+                        end
+                        if P and not P({ "crowd", "reward", "thưởng", "đám đông" }, { "chiến binh", "đấu sĩ", "chiếnbinh", "đấusĩ", "bỏ qua", "bỏqua", "rumor", "tin đồn" }) then
+                            P({}, nil, "PageButton")
+                        end
+                    end
+                end
+                if c.rewardN >= 5 then
+                    getgenv().KairoSkipReason = "đã thắng thử thách nhưng Quest Giver chưa nhận (xem log)"
+                    skipNow = true
+                    return false
+                end
+            end
+            return true
+        end
+        -- tìm các bia: bia chỉ hiện với người chơi (thuộc tính OwnerTransparency), người khác thấy trong suốt
+        if not c.started and (not c.scanAt or os.clock() - c.scanAt > 6) then
+            c.scanAt = os.clock()
+            local list = {}
+            local function check(d)
+                local dn = d.Name:lower()
+                if d:IsA("BasePart") and (d:GetAttribute("OwnerTransparency") ~= nil or d:GetAttribute("NeedsBillboard") ~= nil
+                    or dn:find("target") or dn:find("bullseye") or (d.Parent and d.Parent.Name:lower():find("target"))
+                    or (d.Parent and d.Parent:GetAttribute("OwnerTransparency") ~= nil) or (d.Parent and d.Parent:GetAttribute("NeedsBillboard") ~= nil)) then
+                    list[#list + 1] = d
+                end
+            end
+            pcall(function()
+                for _, ch in ipairs(workspace:GetChildren()) do
+                    local nm = ch.Name
+                    if nm == "Map" then
+                        local col = ch:FindFirstChild("Colosseum")
+                        for _, d in ipairs(col and col:GetDescendants() or {}) do
+                            check(d)
+                        end
+                    elseif nm ~= "Enemies" and nm ~= "Characters" and nm ~= "NPCs" and nm ~= "_WorldOrigin" and nm ~= "Terrain" and not game:GetService("Players"):FindFirstChild(nm) then
+                        check(ch)
+                        for _, d in ipairs(ch:GetDescendants()) do
+                            check(d)
+                        end
+                    end
+                end
+            end)
+            local st = ev.ShowTarget and ev.ShowTarget.args[1]
+            if typeof(st) == "Instance" and st.Parent then
+                local bp = st:IsA("BasePart") and st or st:FindFirstChildWhichIsA("BasePart", true)
+                if bp then
+                    table.insert(list, 1, bp)
+                end
+            end
+            c.targets = list
+            if #list > 0 and (not c.loggedTargets or #list ~= c.loggedTargets) then
+                c.loggedTargets = #list
+                local names = {}
+                for i = 1, math.min(#list, 6) do
+                    local q = list[i].Position
+                    names[#names + 1] = ("%s(%d,%d,%d) trong suốt=%.1f"):format(list[i]:GetFullName():sub(-40), q.X, q.Y, q.Z, list[i].Transparency)
+                end
+                rlog(("  Crowd Favorite: tìm thấy %d bia: %s"):format(#list, table.concat(names, " | ")))
+            end
+        end
+        c.started = ev.Started and not (ev.Failed and ev.Failed.t > ev.Started.t) and not (ev.Succeeded and ev.Succeeded.t > ev.Started.t)
+            and os.clock() - ev.Started.t < 100
+        if c.started then
+            getgenv().KairoSecretCritical = os.clock() + 5
+            -- log 00:47: chỉ trúng 11 bia/90 giây, cứ 1 bia trúng thì 1 bia trượt (vòng lặp chính bị khựng ~7 giây mỗi lần)
+            -- -> bắn trong LUỒNG RIÊNG liên tục 0.1 giây/lần suốt 90 giây, luôn nhắm bia ShowTarget mới nhất
+            if not c.shooter or coroutine.status(c.shooter) == "dead" then
+                rlog("  Crowd Favorite: bắt đầu bắn liên tục bằng Gun (luồng riêng)")
+                c.shooter = task.spawn(function()
+                    local tEnd = os.clock() + 100
+                    while os.clock() < tEnd and Settings[T_FULL] and not skipNow do
+                        local e2 = MEV[name] or {}
+                        local on = e2.Started and not (e2.Failed and e2.Failed.t > e2.Started.t) and not (e2.Succeeded and e2.Succeeded.t > e2.Started.t)
+                        if not on then
+                            break
+                        end
+                        getgenv().KairoSecretCritical = os.clock() + 5
+                        local st2 = e2.ShowTarget and e2.ShowTarget.args[1]
+                        local tb2
+                        pcall(function()
+                            tb2 = typeof(st2) == "Instance" and st2.Parent and (st2:FindFirstChild("TouchBox", true) or (st2:IsA("BasePart") and st2) or st2:FindFirstChildWhichIsA("BasePart", true))
+                        end)
+                        local r = hrp()
+                        if tb2 and tb2.Parent and r then
+                            local tp = tb2.Position
+                            c.gunSpot = c.gunSpot or ((c.arena or Vector3.new(-1735, 14, -3228)) + Vector3.new(0, 30, 0))
+                            if (c.gunSpot - tp).Magnitude > 140 then
+                                local d = c.gunSpot - tp
+                                c.gunSpot = tp + Vector3.new(d.X, 0, d.Z).Unit * 70 + Vector3.new(0, 30, 0)
+                            end
+                            pcall(toTarget, CFrame.lookAt(c.gunSpot, tp))
+                            if (r.Position - c.gunSpot).Magnitude < 12 then
+                                pcall(m1, "Gun", tp)
+                            end
+                        end
+                        task.wait(0.1)
+                    end
+                end)
+            end
+            if ev.Miss and c.lastMiss ~= ev.Miss.t then
+                c.lastMiss = ev.Miss.t
+                c.miss = (c.miss or 0) + 1
+            end
+            if ev.Hit and c.lastHit ~= ev.Hit.t then
+                c.lastHit = ev.Hit.t
+                c.hits = (c.hits or 0) + 1
+                rlog(("  Crowd Favorite: TRÚNG bia (%d) %s"):format(c.hits, ev.Hit.args[1] ~= nil and fmtArg(ev.Hit.args[1]) or ""))
+            end
+            c.note = (vi() and "bắn bia đang chạy bằng Gun (trúng %d)" or "shooting moving target with Gun (hits %d)"):format(c.hits or 0)
+            task.wait(0.3)
+            return true
+        end
+        -- chọn bia: bia đang hiện (không trong suốt) gần nhất; chưa bắt đầu thì lấy cả bia đang ẩn
+        local r0 = hrp()
+        local best, bd
+        for _, t in ipairs(c.targets or {}) do
+            if t.Parent and t.Transparency < 0.95 then
+                local d = r0 and (t.Position - r0.Position).Magnitude or 0
+                if not bd or d < bd then
+                    best, bd = t, d
+                end
+            end
+        end
+        if not best and not c.started then
+            for _, t in ipairs(c.targets or {}) do
+                if t.Parent then
+                    best = t
+                    break
+                end
+            end
+        end
+        if not best then
+            c.idle = c.idle or os.clock()
+            c.note = vi() and "chưa thấy bia (vào giữa đấu trường)" or "no target yet (going to arena)"
+            -- tìm sàn đấu trường (mặt phẳng lớn, mỏng trong Map.Colosseum); trước đây bay tới tâm đảo nên kẹt vào tường ngoài
+            if not c.arena then
+                -- log đêm qua: đấu trường là khối elip Circle.002/003/... tâm (-1733,?,-3231); sàn cát giữa sân = Plane.003
+                -- (771x409, cao 8). Dùng nó trước; không có mới dò như cũ
+                pcall(function()
+                    local pl = workspace.Map.Colosseum:FindFirstChild("Plane.003")
+                    if pl and pl:IsA("BasePart") then
+                        c.arena = pl.Position + Vector3.new(0, pl.Size.Y / 2 + 6, 0)
+                    end
+                end)
+                if not c.arena then
+                    c.arena = Vector3.new(-1735, 14, -3228)
+                end
+                rlog(("  Crowd Favorite: giữa sân đấu ở (%d,%d,%d)"):format(c.arena.X, c.arena.Y, c.arena.Z))
+            end
+            if not c.arena then
+                -- sàn đấu: mặt phẳng ĐỎ NÂU cỡ vừa (100-700 stud). Lần trước chọn nhầm Plane.001 1191x1031 = mặt đất cả đảo
+                local cands = {}
+                pcall(function()
+                    for _, d in ipairs(workspace.Map.Colosseum:GetDescendants()) do
+                        if d:IsA("BasePart") and d.Size.Y <= 30 and d.Size.X >= 60 and d.Size.Z >= 60 and d.Size.X <= 700 and d.Size.Z <= 700 then
+                            cands[#cands + 1] = d
+                        end
+                    end
+                end)
+                -- lần trước không có mặt phẳng đỏ nào -> nhận mọi màu, ưu tiên màu đỏ nâu + tên arena/floor/sand
+                local function sc(d)
+                    local col = d.Color
+                    local v = d.Size.X * d.Size.Z
+                    if col.R > 0.25 and col.G / col.R < 0.7 and col.B / col.R < 0.6 then
+                        v = v * 3
+                    end
+                    local nm = d.Name:lower()
+                    if nm:find("arena") or nm:find("floor") or nm:find("sand") or nm:find("pit") then
+                        v = v * 3
+                    end
+                    return v
+                end
+                table.sort(cands, function(x, y)
+                    return sc(x) > sc(y)
+                end)
+                local info = {}
+                for i = 1, math.min(#cands, 6) do
+                    local d = cands[i]
+                    info[#info + 1] = ("%s %dx%d màu(%d,%d,%d) ở(%d,%d,%d)"):format(d:GetFullName():sub(-35), d.Size.X, d.Size.Z,
+                        d.Color.R * 255, d.Color.G * 255, d.Color.B * 255, d.Position.X, d.Position.Y, d.Position.Z)
+                end
+                rlog("  Crowd Favorite: ứng viên sàn đấu: " .. (#info > 0 and table.concat(info, " | ") or "không có"))
+                local best = cands[1]
+                if best then
+                    c.arena = best.Position + Vector3.new(0, best.Size.Y / 2 + 6, 0)
+                    rlog(("  Crowd Favorite: chọn sàn đấu %s ở (%d,%d,%d)"):format(best:GetFullName(), c.arena.X, c.arena.Y, c.arena.Z))
+                else
+                    c.arena = ISL["Colosseum"]
+                    rlog("  Crowd Favorite: không tìm được sàn đấu trường, dùng tâm đảo")
+                end
+            end
+            if c.arena then
+                local r1 = hrp()
+                -- bay lên cao trước rồi hạ xuống giữa sân (tránh đâm vào tường ngoài)
+                if r1 and (r1.Position - c.arena).Magnitude > 40 then
+                    flyTo(Vector3.new(r1.Position.X, c.arena.Y + 120, r1.Position.Z), 10)
+                    flyTo(c.arena + Vector3.new(0, 120, 0), 25)
+                end
+                flyTo(c.arena, 15)
+            end
+            if not c.loggedCol then
+                c.loggedCol = true
+                local l = {}
+                pcall(function()
+                    for _, ch in ipairs(workspace.Map.Colosseum:GetChildren()) do
+                        if #l < 25 then
+                            local ok, cf, sz = pcall(function()
+                                if ch:IsA("Model") then
+                                    return ch:GetBoundingBox()
+                                end
+                                return ch.CFrame, ch.Size
+                            end)
+                            l[#l + 1] = ok and cf and ("%s(%s %dx%dx%d @%d,%d,%d)"):format(ch.Name, ch.ClassName, sz.X, sz.Y, sz.Z, cf.X, cf.Y, cf.Z) or ch.Name
+                        end
+                    end
+                end)
+                rlog("  Crowd Favorite: các phần của Map.Colosseum: " .. table.concat(l, " | "))
+            end
+            if os.clock() - c.idle > 240 then
+                rlog("  Crowd Favorite: 4 phút không thấy bia nào -> chưa tới lượt, làm việc khác")
+                mustWait[name] = true
+                getgenv().KairoSkipReason = "không thấy bia ở đấu trường (chưa tới lượt)"
+                skipNow = true
+                return false
+            end
+            task.wait(1)
+            return true
+        end
+        c.idle = nil
+        -- "landing your shots": ưu tiên SÚNG; trượt nhiều thì đổi sang trái ác quỷ / cận chiến / kiếm
+        c.miss = c.miss or 0
+        if ev.Miss and c.lastMiss ~= ev.Miss.t then
+            c.lastMiss = ev.Miss.t
+            c.miss = c.miss + 1
+        end
+        local wts = { "Gun", "Blox Fruit", "Melee", "Sword" }
+        local wt = wts[(math.floor(c.miss / 3) % #wts) + 1]
+        c.note = (c.started and (vi() and "bắn bia (đầy thanh trước khi hết giờ) bằng " or "shooting targets with ")
+            or (vi() and "đánh bia giữa đấu trường để bắt đầu, bằng " or "hitting start target with ")) .. wt
+        hitThing(best, c.started and 2 or 4, wt, function()
+            return Settings[T_FULL] and not skipNow and best.Parent ~= nil and (best.Transparency < 0.95 or not c.started)
+        end)
+        return true
+    end
+
+    -- Snowman (Frozen Village) - THỬ NGHIỆM: nhặt 3 nắm tuyết, báo game lăn to dần rồi chồng lên thành người tuyết
+    function STEP.snowmanStep(c)
+        local name = "Snowman"
+        local ev = MEV[name] or {}
+        local lm = loadedMoment(name)
+        if not lm then
+            return false
+        end
+        if ev.Alive and os.clock() - ev.Alive.t < 120 then
+            c.note = vi() and "người tuyết đã sống lại" or "snowman alive"
+            if not c.fin then
+                c.fin = true
+                rlog("  Snowman: người tuyết đã sống lại -> gửi Finished")
+                fireLog(c, name, "Finished")
+            end
+            task.wait(2)
+            return true
+        end
+        local piles = ev.Setup and ev.Setup.args[1]
+        if type(piles) ~= "table" then
+            fireLog(c, name, "Init")
+            c.note = vi() and "chờ đống tuyết" or "waiting for snow piles"
+            return false
+        end
+        c.round = (c.round or 0) + 1
+        if c.round > 3 then
+            return false
+        end
+        local ids = {}
+        for id, cf in pairs(piles) do
+            if typeof(cf) == "CFrame" or typeof(cf) == "Vector3" then
+                ids[#ids + 1] = { id = id, pos = typeof(cf) == "CFrame" and cf.Position or cf }
+            end
+        end
+        rlog(("  Snowman: thử lần %d, có %d đống tuyết"):format(c.round, #ids))
+        if #ids == 0 then
+            return false
+        end
+        local SB = RS.Remotes:FindFirstChild("SnowmanBallRemote")
+        local SS = RS.Remotes:FindFirstChild("SnowmanStackRemote")
+        local diam = { 9, 7, 5 }
+        local balls = {}
+        local seq = 1000 + c.round * 100
+        for k = 1, math.min(3, #ids) do
+            local pl = ids[k]
+            c.note = (vi() and "nhặt tuyết " or "grabbing snow ") .. k
+            flyTo(pl.pos + Vector3.new(0, 3, 0), 20)
+            fireLog(c, name, "GrabSnowball")
+            pcall(function()
+                lm:FireServer("GrabSnowball", pl.id)
+            end)
+            task.wait(0.5)
+            -- lăn: báo vị trí + đường kính lớn dần
+            local r0 = hrp()
+            local base = r0 and r0.Position or pl.pos
+            for step = 0, 20 do
+                local d = 5 + (diam[k] - 5) * step / 20
+                local cpos = base + Vector3.new(step * 1.5, d / 2, 0)
+                toTarget(CFrame.new(cpos - Vector3.new(4, 0, 0)))
+                balls[k] = { i = k, c = CFrame.new(cpos), d = d }
+                seq = seq + 1
+                local lst = {}
+                for _, b in pairs(balls) do
+                    lst[#lst + 1] = b
+                end
+                pcall(function()
+                    SB:FireServer(seq, lst)
+                end)
+                task.wait(0.07)
+            end
+        end
+        local r1 = hrp()
+        local ground = CFrame.new((r1 and r1.Position or ids[1].pos) - Vector3.new(0, 3, 0))
+        pcall(function()
+            SS:FireServer({ diam[1], diam[2] }, ground)
+        end)
+        task.wait(0.5)
+        pcall(function()
+            SS:FireServer({ diam[1], diam[2], diam[3] }, ground)
+        end)
+        rlog("  Snowman: đã gửi chồng 3 quả tuyết, chờ người tuyết sống lại")
+        task.wait(5)
+        return true
+    end
+
+    -- Battle Plans (Marine Fortress) - THỬ NGHIỆM: ngồi vào đại bác Marine -> khi bọn cướp tấn công, ngắm chuột vào kẻ địch gần nhất và bấm bắn
+    function STEP.battleStep(c)
+        local name = "Battle Plans"
+        local ev = MEV[name] or {}
+        -- quét cả Map rất nặng: chỉ quét lại mỗi 15 giây
+        if not c.cannons or os.clock() - (c.cannonAt or 0) > 15 then
+            c.cannonAt = os.clock()
+            c.cannons = {}
+            for _, loc in ipairs(workspace.Map:GetDescendants()) do
+                if loc.Name == "BonusMoment_Locations" then
+                    for _, m in ipairs(loc:GetChildren()) do
+                        if m:IsA("Model") and m.Name == "MarineBusterCannon" and m:FindFirstChild("Seat") then
+                            c.cannons[#c.cannons + 1] = m
+                        end
+                    end
+                end
+            end
+        end
+        local cannons = {}
+        for _, m in ipairs(c.cannons) do
+            if m.Parent then
+                cannons[#cannons + 1] = m
+            end
+        end
+        if #cannons == 0 then
+            c.note = vi() and "tìm đại bác" or "looking for cannons"
+            if not c.loggedNo then
+                c.loggedNo = true
+                rlog("  Battle Plans: chưa thấy đại bác MarineBusterCannon")
+            end
+            return false
+        end
+        local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+        -- chọn đại bác: cái mình đang ngồi, nếu không thì cái TRỐNG gần nhất (bỏ cái đã thử ngồi hỏng)
+        c.badCannon = c.badCannon or {}
+        local cannon
+        for _, m in ipairs(cannons) do
+            if hum and m.Seat.Occupant == hum then
+                cannon = m
+            end
+        end
+        if not cannon then
+            local r0 = hrp()
+            local bd0
+            for _, m in ipairs(cannons) do
+                if not m.Seat.Occupant and (c.badCannon[m] or 0) < 3 then
+                    local d = r0 and (m.Seat.Position - r0.Position).Magnitude or 0
+                    if not bd0 or d < bd0 then
+                        cannon, bd0 = m, d
+                    end
+                end
+            end
+        end
+        if not cannon then
+            c.note = vi() and "các đại bác đều có người ngồi, chờ cái trống" or "all cannons taken, waiting"
+            if os.clock() - (c.loggedFull or 0) > 20 then
+                c.loggedFull = os.clock()
+                rlog(("  Battle Plans: cả %d đại bác đều có người ngồi (hoặc ngồi không được), chờ cái trống"):format(#cannons))
+            end
+            task.wait(1)
+            return true
+        end
+        if c.cannon ~= cannon then
+            c.cannon = cannon
+            rlog(("  Battle Plans: chọn đại bác ở (%d,%d,%d)"):format(cannon.Seat.Position.X, cannon.Seat.Position.Y, cannon.Seat.Position.Z))
+        end
+        local seat = cannon.Seat
+        -- chỉ ngồi đại bác khi bọn cướp đã tấn công (ngồi trước cũng không làm trận bắt đầu)
+        local raidOn = c.forceTarget or (ev.RaidStart and (not ev.Failed or ev.Failed.t < ev.RaidStart.t) and os.clock() - ev.RaidStart.t < 600)
+        if not raidOn then
+            c.note = vi() and "chờ bọn cướp tấn công pháo đài" or "waiting for the raid"
+            if not c.loggedWaitRaid then
+                c.loggedWaitRaid = true
+                rlog("  Battle Plans: chưa có trận cướp, chờ tới lượt")
+            end
+            return false
+        end
+        if hum and seat.Occupant ~= hum then
+            c.badCannon[cannon] = (c.badCannon[cannon] or 0) + 1
+            c.sitTries = (c.sitTries or 0) + 1
+            flyTo(seat.Position + Vector3.new(0, 3, 0), 20)
+            -- tắt chế độ bay lơ lửng của Kairo (lực nâng + đi xuyên tường) thì mới ngồi được
+            pcall(function()
+                TweenManager.CancelCurrent()
+            end)
+            getgenv().noclip = false
+            pcall(function()
+                local r = hrp()
+                if r and r:FindFirstChild("FloatForce") then
+                    r.FloatForce:Destroy()
+                end
+                hum.PlatformStand = false
+                hum.Sit = false
+                r.CFrame = seat.CFrame + Vector3.new(0, 2, 0)
+            end)
+            task.wait(0.2)
+            pcall(function()
+                seat:Sit(hum)
+            end)
+            task.wait(0.8)
+            rlog(("  Battle Plans: ngồi vào đại bác lần %d -> Occupant=%s Sit=%s"):format(
+                c.sitTries, tostring(seat.Occupant == hum), tostring(hum.Sit)))
+            return true
+        end
+        local raid = c.forceTarget or (ev.RaidStart and (not ev.Failed or ev.Failed.t < ev.RaidStart.t))
+        if not raid then
+            c.waitT = c.waitT or os.clock()
+            c.note = vi() and "ngồi đại bác chờ bọn cướp" or "on cannon, waiting for raid"
+            if os.clock() - c.waitT > 40 then
+                pcall(function()
+                    hum.Sit = false
+                    hum.Jump = true
+                end)
+                return false
+            end
+            task.wait(1)
+            return true
+        end
+        -- mục tiêu là TÀU CƯỚP / cướp biển ngoài biển, không phải lính Hải quân trên pháo đài
+        local function isFriendly(nm)
+            nm = nm:lower()
+            return nm:find("marine") or nm:find("officer") or nm:find("admiral") or nm:find("captain") and nm:find("marine")
+        end
+        local tp, tname, bd
+        if c.forceTarget then
+            tp, tname, bd = c.forceTarget, c.forceName or "mục tiêu", (c.forceTarget - seat.Position).Magnitude
+        end
+        for _, m in ipairs(c.forceTarget and {} or workspace.Enemies:GetChildren()) do
+            local hr = m:IsA("Model") and m:FindFirstChild("HumanoidRootPart")
+            if hr and IsMobAlive(m) and not isFriendly(m.Name) and hr.Position.Y < 40 then
+                local d = (hr.Position - seat.Position).Magnitude
+                if d > 60 and d < 900 and (not bd or d < bd) then
+                    tp, tname, bd = hr.Position, m.Name, d
+                end
+            end
+        end
+        if not tp then
+            -- không có cướp biển: tìm mô hình tàu (có ghế lái / tên Ship-Boat) ngoài biển quanh pháo đài
+            c.shipScan = c.shipScan or 0
+            if os.clock() - c.shipScan > 3 then
+                c.shipScan = os.clock()
+                c.ships = {}
+                local seenNames = {}
+                for _, d in ipairs(workspace:GetDescendants()) do
+                    if d:IsA("Model") and not d:FindFirstChildOfClass("Humanoid") then
+                        local nm = d.Name:lower()
+                        if nm:find("ship") or nm:find("boat") or nm:find("galleon") or nm:find("raider") or nm:find("brig") then
+                            local okP, pp = pcall(function()
+                                return d:GetPivot().Position
+                            end)
+                            if okP and pp.Y < 60 and (pp - seat.Position).Magnitude < 1200 and (pp - seat.Position).Magnitude > 80 then
+                                table.insert(c.ships, d)
+                                seenNames[d:GetFullName()] = true
+                            end
+                        end
+                    end
+                end
+                if not c.loggedShips then
+                    c.loggedShips = true
+                    local l = {}
+                    for k in pairs(seenNames) do
+                        if #l < 10 then
+                            l[#l + 1] = k
+                        end
+                    end
+                    rlog("  Battle Plans: tàu thấy được: " .. (#l > 0 and table.concat(l, " | ") or "không có"))
+                end
+            end
+            for _, sh in ipairs(c.ships or {}) do
+                if sh.Parent then
+                    local pp = sh:GetPivot().Position
+                    local d = (pp - seat.Position).Magnitude
+                    if not bd or d < bd then
+                        tp, tname, bd = pp, sh.Name, d
+                    end
+                end
+            end
+        end
+        if not tp then
+            local cin = ev.Cinematic and ev.Cinematic.args[1]
+            if typeof(cin) == "Vector3" then
+                tp, tname, bd = cin, "chỗ tàu cướp xuất hiện", (cin - seat.Position).Magnitude
+            end
+        end
+        if not tp then
+            c.note = vi() and "chưa thấy tàu cướp" or "no raider in sight"
+            task.wait(0.5)
+            return true
+        end
+        if c.lastTarget ~= tname then
+            c.lastTarget = tname
+            rlog(("  Battle Plans: ngắm bắn %s cách %d"):format(tname, bd))
+        end
+        c.note = (vi() and "bắn đại bác vào " or "firing at ") .. tname
+        -- quay nòng như game: gửi góc ngang (yaw) + góc nâng (pitch) qua MarineBusterAim rồi mới bắn
+        pcall(function()
+            local center = cannon:GetPivot().Position
+            local lv = seat.CFrame.LookVector
+            local rest = Vector3.new(lv.X, 0, lv.Z)
+            rest = rest.Magnitude > 0.001 and rest.Unit or Vector3.new(0, 0, 1)
+            local flat = Vector3.new(tp.X - center.X, 0, tp.Z - center.Z)
+            if flat.Magnitude < 1 then
+                return
+            end
+            local u = flat.Unit
+            local yaw = (math.atan2(u.X, u.Z) - math.atan2(rest.X, rest.Z) + math.pi) % (2 * math.pi) - math.pi
+            local sp = seat.Position
+            local sflat = Vector3.new(tp.X - sp.X, 0, tp.Z - sp.Z)
+            local mag = sflat.Magnitude
+            local dirF = mag > 0.01 and sflat.Unit or rest
+            local aimP = sp + dirF * math.clamp(mag, 8, 700) + Vector3.new(0, math.clamp(tp.Y - sp.Y, -300, 60), 0)
+            local hd = Vector3.new(aimP.X - sp.X, 0, aimP.Z - sp.Z).Magnitude
+            local t = math.max(hd, 8) / 180
+            local vy = (aimP.Y - (sp.Y + 2.25) + 0.5 * workspace.Gravity * t * t) / t
+            local pitch = math.clamp(math.atan2(vy, 180), 0, 1.1344640137963142)
+            RS.Remotes.MarineBusterAim:FireServer(cannon, yaw, pitch)
+        end)
+        task.wait(0.1)
+        local ok, res = pcall(function()
+            return RS.Remotes.CommF_:InvokeServer("FireCannon", tp)
+        end)
+        c.shots = (c.shots or 0) + 1
+        if c.shots == 1 or c.shots % 25 == 0 then
+            rlog(("  Battle Plans: đã bắn %d phát (lần cuối -> %s %s)"):format(c.shots, tostring(ok), tostring(res)))
+        end
+        task.wait(0.3)
+        return true
+    end
+
+
+    -- ================= các bí mật còn lại: làm theo logic đọc từ mã game, chỗ nào chưa chắc thì ghi log =================
+    -- tìm vật theo tên trong bản đồ (có nhớ đệm)
+    HS.markerCache = {}
+    local function findMarker(nm)
+        local m = HS.markerCache[nm]
+        if m and m.Parent then
+            return m
+        end
+        for _, root in ipairs({ workspace:FindFirstChild("Map"), workspace:FindFirstChild("_WorldOrigin"), workspace:FindFirstChild("NPCs") }) do
+            local x = root and root:FindFirstChild(nm, true)
+            if x then
+                HS.markerCache[nm] = x
+                return x
+            end
+        end
+        return nil
+    end
+    -- bấm nút tương tác có chữ chứa một trong các từ khóa, gần một điểm
+    local function promptContains(words, center, maxDist, avoid)
+        local best, bd
+        for _, pp in ipairs(promptCandidates()) do
+            if pp:IsA("ProximityPrompt") and pp.Enabled and pp.Parent and (not promptUsed[pp] or os.clock() - promptUsed[pp] > 6) then
+                local txt = (pp.ActionText .. " " .. pp.ObjectText .. " " .. pp.Parent.Name):lower()
+                local hit = false
+                for _, w in ipairs(words) do
+                    if txt:find(w, 1, true) then
+                        hit = true
+                    end
+                end
+                for _, w in ipairs(avoid or {}) do
+                    if txt:find(w, 1, true) then
+                        hit = false
+                    end
+                end
+                local pos = hit and posOf(pp)
+                if pos and (not center or (pos - center).Magnitude < (maxDist or 800)) then
+                    local d = center and (pos - center).Magnitude or 0
+                    if not bd or d < bd then
+                        best, bd = pp, d
+                    end
+                end
+            end
+        end
+        if best then
+            local pos = posOf(best)
+            if pos then
+                flyTo(pos + Vector3.new(0, 3, 0), 15)
+            end
+            promptUsed[best] = os.clock()
+            firePrompt(best)
+            return best
+        end
+        return nil
+    end
+    -- ghi một lần danh sách nút tương tác + vật đánh được quanh một điểm (để biết bí mật cần gì)
+    local function logSurroundings(c, label, center, radius)
+        if c.surroundLogged then
+            return
+        end
+        c.surroundLogged = true
+        local pr, tg = {}, {}
+        for _, pp in ipairs(promptCandidates()) do
+            if pp:IsA("ProximityPrompt") and pp.Enabled and pp.Parent then
+                local pos = posOf(pp)
+                if pos and (pos - center).Magnitude < radius and #pr < 15 then
+                    pr[#pr + 1] = ("%s[%s/%s]@%d"):format(pp.Parent:GetFullName(), pp.ActionText, pp.ObjectText, (pos - center).Magnitude)
+                end
+            end
+        end
+        for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+            local pos = x:IsDescendantOf(workspace) and posOf(x)
+            if pos and (pos - center).Magnitude < radius and #tg < 15 then
+                tg[#tg + 1] = ("%s@%d"):format(x:GetFullName(), (pos - center).Magnitude)
+            end
+        end
+        rlog(("  %s: nút quanh đây: %s"):format(label, #pr > 0 and table.concat(pr, " | ") or "không có"))
+        rlog(("  %s: vật đánh được quanh đây: %s"):format(label, #tg > 0 and table.concat(tg, " | ") or "không có"))
+    end
+
+    -- ===== Early Access (Middle Town): Janus (fan robotmega) giao việc -> nhặt chìa khóa -> mở cửa sau biệt thự
+    --       -> lẻn vào (cảnh quay) -> quay lại Janus nhận thưởng. Mọi bước là lệnh InvokeServer của bí mật.
+    function STEP.earlyStep(c)
+        local name = "Early Access"
+        sendInit(c, name)
+        c.ph = c.ph or 1
+        local function goTo(markerName, npcName)
+            local x = npcName and findNpc(npcName)
+            x = x or findMarker(markerName)
+            local pos = x and (x:IsA("Model") and x:GetPivot().Position or x.Position)
+            if pos then
+                flyTo(pos + Vector3.new(0, 3, 3), 20)
+                return true
+            end
+            if not c["miss" .. markerName] then
+                c["miss" .. markerName] = true
+                rlog("  Early Access: không tìm thấy " .. markerName)
+            end
+            return false
+        end
+        local _, avail = invokeLog(c, name, "IsAvailable")
+        -- log 12:33-13:19: game báo State=3 (đang ở bước lẻn vào văn phòng) nhưng Janus vắng mặt (Available=false).
+        -- Bước lẻn vào không cần Janus -> đi thẳng tới cửa sau biệt thự thay vì bỏ qua
+        local stE = evArgs(name, "State")
+        local stage = stE and tonumber(stE[1])
+        if avail == false and stage and stage >= 2 and stage <= 3 and (c.noJanusTry or 0) < 3 then
+            if c.ph ~= 3 then
+                rlog(("  Early Access: Janus vắng nhưng đang ở bước %d (đã có chìa khóa) -> tới cửa sau biệt thự"):format(stage))
+            end
+            c.noJanusTry = (c.noJanusTry or 0) + (c.ph == 3 and 1 or 0)
+            c.ph = 3
+            avail = true
+        end
+        if avail == false then
+            c.note = vi() and "Janus chưa xuất hiện (chờ tới lượt)" or "Janus not available yet"
+            getgenv().KairoSkipReason = "không có việc để làm (Janus chưa xuất hiện)"
+            skipNow = true
+            return false
+        end
+        if c.ph == 1 then
+            c.note = vi() and "nói chuyện với Janus" or "talking to Janus"
+            goTo("QuestGiver", "robotmega superfan")
+            local _, r = invokeLog(c, name, "InteractQuestGiver")
+            if r == "Unavailable" or r == "Completed" then
+                return false
+            elseif r == "Reward" then
+                invokeLog(c, name, "ClaimReward")
+                task.wait(2)
+                return true
+            elseif r == "Intro" then
+                invokeLog(c, name, "AcceptQuest")
+            end
+            c.ph = 2
+            task.wait(1)
+            return true
+        elseif c.ph == 2 then
+            c.note = vi() and "nhặt chìa khóa cửa sau" or "picking up the rear door key"
+            goTo("KeySpot")
+            local _, r = invokeLog(c, name, "CollectKey")
+            if not promptContains({ "rear door key", "pick up" }, nil, nil) and r ~= "Collected" then
+                c.keyTries = (c.keyTries or 0) + 1
+                if c.keyTries < 4 then
+                    task.wait(1)
+                    return true
+                end
+            end
+            c.ph = 3
+            return true
+        elseif c.ph == 3 then
+            c.note = vi() and "mở cửa sau biệt thự" or "opening the mansion rear door"
+            goTo("RobotmegaRearDoor")
+            local _, r = invokeLog(c, name, "InteractMansionDoor")
+            if r == "Infiltration" then
+                -- game: vào văn phòng là một đoạn phim ~25 giây (đi tới laptop, hội thoại "Uploading... Upload complete")
+                -- rồi chính game mới gửi FinishInfiltration. Gửi sớm sau 3 giây thì server trả nil (log 06:04) -> lặp mãi.
+                -- Cách làm: bấm đúng nút cửa của game (EarlyAccessMansionDoorPrompt) để game tự chạy phim; không được thì gọi
+                -- thẳng hàm phim Infiltration.play rồi mới gửi FinishInfiltration
+                c.note = vi() and "lẻn vào văn phòng (đoạn phim ~25 giây, đứng yên)" or "infiltration cutscene (~25s)"
+                c.infN = (c.infN or 0) + 1
+                local pp
+                for _, x in ipairs(CS:GetTagged("ProximityPrompt")) do
+                    if x:IsA("ProximityPrompt") and x.Name:find("MansionDoor") then
+                        pp = x
+                        break
+                    end
+                end
+                local ok2, res2 = false, nil
+                if pp and c.infN % 2 == 1 then
+                    rlog("  Early Access: bấm nút cửa của game " .. pp:GetFullName() .. " để game tự chạy phim lẻn vào")
+                    firePrompt(pp)
+                    ok2 = true
+                else
+                    ok2, res2 = pcall(function()
+                        local Inf = require(RS.BonusMoments["Early Access"].Infiltration)
+                        return Inf.play(loadedMoment(name))
+                    end)
+                    rlog("  Early Access: tự chạy phim lẻn vào -> " .. tostring(ok2) .. " " .. tostring(res2))
+                end
+                -- chờ phim chạy xong (giữ hội thoại "Uploading..." không bị tự đóng)
+                local t0 = os.clock()
+                while os.clock() - t0 < 40 do
+                    getgenv().KairoHoldDialogue = os.clock() + 3
+                    -- log 05:58:01: đang phim thì săn boss chen vào làm hỏng phim -> giữ quyền suốt đoạn phim
+                    getgenv().KairoSecretCritical = os.clock() + 4
+                    task.wait(1)
+                    local _, st = invokeLog(c, name, "GetState")
+                    if tonumber(st) and tonumber(st) >= 4 then
+                        rlog("  Early Access: đã lấy được hệ thống hoạt ảnh (stage " .. tostring(st) .. ") -> về Janus nhận thưởng")
+                        break
+                    end
+                end
+                local _, f1, f2 = invokeLog(c, name, "FinishInfiltration")
+                rlog("  Early Access: FinishInfiltration sau phim -> " .. tostring(f1) .. " " .. tostring(f2))
+                c.ph = 1
+            elseif r == "Locked" then
+                c.ph = 2
+            else
+                -- chưa rõ: thử cửa thử nghiệm rồi quay về Janus
+                goTo("EarlyAccessDoor")
+                invokeLog(c, name, "InteractTesterDoor")
+                c.ph = 1
+            end
+            task.wait(1)
+            return true
+        end
+        return false
+    end
+
+    -- ===== Sewer Gangs (Fountain City): vào cống đánh băng nhóm -> game báo TreasureReady(vị trí rương) -> chạm rương nhận
+    function STEP.sewerStep(c)
+        local name = "Sewer Gangs"
+        sendInit(c, name)
+        local tr = MEV[name] and MEV[name].TreasureReady
+        if tr and os.clock() - tr.t < 180 and typeof(tr.args[1]) == "CFrame" then
+            c.note = vi() and "mở rương trong cống" or "claiming the sewer chest"
+            local cp = tr.args[1].Position
+            flyTo(cp + Vector3.new(0, 2, 0), 10)
+            for _ = 1, 10 do
+                toTarget(CFrame.new(cp))
+                task.wait(0.1)
+            end
+            invokeLog(c, name, "ClaimTreasure")
+            task.wait(1.5)
+            return true
+        end
+        local center = ISL["Fountain"]
+        local inSewer0 = hrp() and (hrp().Position - center).Magnitude > 3000
+        if not inSewer0 and killMyEnemies(center, 1500) then
+            c.note = vi() and "đánh băng nhóm dưới cống" or "fighting the sewer gang"
+            return true
+        end
+        -- theo video: vào khu <Sewers> (cửa hầm cạnh cảng), hạ băng đảng + phá rào gỗ, cuối cùng là trùm Megalo Brute rồi mở rương
+        local en = workspace:FindFirstChild("Enemies")
+        for _, m in ipairs(en and en:GetChildren() or {}) do
+            local nm = m.Name:lower()
+            -- log 20:30: bắt nhầm "Brute" = quái thường ở Làng Hải Tặc (-1436,28,4357), bay sang đó đánh.
+            -- Chỉ nhận đúng trùm Megalo Brute / băng đảng cống, và phải ở gần đảo Fountain (dưới cống)
+            local hrpM = m:FindFirstChild("HumanoidRootPart")
+            local me = hrp()
+            local nearF = hrpM and center and ((hrpM.Position - center).Magnitude < 1500
+                -- hầm cống có thể là khu riêng ở xa (như mỏ Magma): đang ở xa Fountain thì nhận quái sát mình
+                or (me and (me.Position - center).Magnitude > 3000 and (hrpM.Position - me.Position).Magnitude < 400))
+            if (nm:find("gang") or nm:find("thug") or nm:find("megalo") or nm:find("sewer"))
+                and nearF and IsMobAlive(m) then
+                if c.loggedGang ~= m.Name then
+                    c.loggedGang = m.Name
+                    rlog("  Sewer Gangs: đánh " .. m.Name .. " ở " .. tostring(m.HumanoidRootPart.Position))
+                end
+                c.note = (vi() and "hạ " or "fighting ") .. m.Name
+                killMob(m, 60)
+                return true
+            end
+        end
+        -- video 43:48-45:20: cống là khu riêng (màn hình tối rồi hiện <Sewers>); trong đó có ván gỗ chắn + TƯỜNG GẠCH phải phá
+        -- -> đang ở trong cống (xa Fountain) thì tìm vật đánh được quanh MÌNH, kể cả tên wall/brick/rubble
+        local meP = hrp() and hrp().Position
+        local inSewer = meP and center and (meP - center).Magnitude > 3000
+        if inSewer then
+            -- log 01:13: vừa vào cống thì lệnh bay lúc "thả xuống" vẫn đang chạy -> kéo người bay ngược về cần cẩu (ra khỏi cống).
+            -- -> hủy lệnh bay, đứng yên tại chỗ; không cho săn boss kéo đi khi đang ở trong cống
+            getgenv().KairoSecretCritical = os.clock() + 5
+            c.sewerIn = c.sewerIn or meP
+            if not c.anchored then
+                c.anchored = true
+                pcall(function()
+                    TweenManager.CancelCurrent()
+                end)
+                toTarget(CFrame.new(meP))
+            end
+            -- quái trong cống: tên có thể khác "gang/thug" -> đánh MỌI quái gần mình (trong cống chỉ có quái của bí mật)
+            local enS = workspace:FindFirstChild("Enemies")
+            local nearM, nd
+            local names = {}
+            for _, m in ipairs(enS and enS:GetChildren() or {}) do
+                local hm = m:FindFirstChild("HumanoidRootPart")
+                if hm and IsMobAlive(m) and hm.Position.Y < -200 then
+                    local d = (hm.Position - meP).Magnitude
+                    if d < 3000 then
+                        names[#names + 1] = ("%s(%d)"):format(m.Name, d)
+                        if not nd or d < nd then
+                            nearM, nd = m, d
+                        end
+                    end
+                end
+            end
+            if not c.loggedSewerMap then
+                c.loggedSewerMap = true
+                pcall(function()
+                    local sm = workspace.Map:FindFirstChild("SewerSystem")
+                    local parts = {}
+                    for _, ch in ipairs(sm and sm:GetChildren() or {}) do
+                        local okP, pp = pcall(function()
+                            return ch:IsA("Model") and ch:GetPivot().Position or (ch:IsA("BasePart") and ch.Position) or nil
+                        end)
+                        parts[#parts + 1] = ("%s(%s)%s"):format(ch.Name, ch.ClassName, okP and pp and ("@%d,%d,%d"):format(pp.X, pp.Y, pp.Z) or "")
+                        if #parts >= 30 then
+                            break
+                        end
+                    end
+                    local nHit = 0
+                    for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+                        if sm and x:IsDescendantOf(sm) then
+                            nHit += 1
+                        end
+                    end
+                    rlog("  Sewer Gangs: cấu trúc Map.SewerSystem: " .. table.concat(parts, " | ") .. (" | vật đánh được trong hầm: %d"):format(nHit))
+                end)
+            end
+            if os.clock() - (c.mobLogAt or 0) > 15 then
+                c.mobLogAt = os.clock()
+                rlog("  Sewer Gangs (trong cống): quái quanh mình: " .. (#names > 0 and table.concat(names, ", ", 1, math.min(#names, 10)) or "không có"))
+            end
+            if nearM then
+                if c.loggedGang ~= nearM.Name then
+                    c.loggedGang = nearM.Name
+                    rlog("  Sewer Gangs: đánh " .. nearM.Name .. " trong cống")
+                end
+                c.note = (vi() and "hạ " or "fighting ") .. nearM.Name
+                killMob(nearM, 60)
+                return true
+            end
+        end
+        if inSewer and not c.loggedInside then
+            c.loggedInside = true
+            c.surroundLogged = nil
+            rlog(("  Sewer Gangs: đã vào cống, đang ở (%d,%d,%d)"):format(meP.X, meP.Y, meP.Z))
+            logSurroundings(c, "Sewer Gangs (trong cống)", meP, 500)
+        end
+        for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+            local nm = x.Name:lower()
+            -- log 06:31: ở trong cống mà đi "phá" dây điện Fountain Wire Repair ở thành phố -> bay ra khỏi cống!
+            -- -> trong cống CHỈ phá vật thuộc Map.SewerSystem (tường gạch / ván chắn của hầm); ngoài cống chỉ phá rào gỗ quanh đảo
+            local sewerMap = workspace.Map:FindFirstChild("SewerSystem")
+            local okObj
+            if inSewer then
+                okObj = sewerMap and x:IsDescendantOf(sewerMap)
+            else
+                okObj = (nm:find("barric") or nm:find("plank") or nm:find("board")) and not x:FindFirstAncestor("_WorldOrigin")
+            end
+            if x:IsDescendantOf(workspace) and okObj and (hitTried[x] or 0) < 6 then
+                local px = posOf(x)
+                if px and ((not inSewer and (px - center).Magnitude < 1500) or (inSewer and px.Y < -200)) then
+                    hitTried[x] = (hitTried[x] or 0) + 1
+                    c.note = vi() and "phá rào gỗ trong cống" or "breaking sewer barricade"
+                    if hitTried[x] == 1 then
+                        rlog("  Sewer Gangs: phá " .. x:GetFullName())
+                    end
+                    if not inSewer then
+                        hitThing(x, 3)
+                        return true
+                    end
+                    -- video 00:32-01:10: tường thứ 2 là model lớn (gạch + ống + bánh răng) -> hitThing đứng cách TÂM model ~30 stud
+                    -- (tâm nằm lệch, chỗ đứng kẹt trong tường) -> cứ "đang di chuyển" mãi, đấm không tới.
+                    -- -> lấy mảng tường lớn nhất, đứng sát MẶT tường (phía mình đang đứng, cách 4 stud), quay mặt vào tường rồi đấm
+                    local part = x:IsA("BasePart") and x or nil
+                    if not part then
+                        local bestV = 0
+                        for _, d in ipairs(x:GetDescendants()) do
+                            if d:IsA("BasePart") then
+                                local v = d.Size.X * d.Size.Y * d.Size.Z
+                                if v > bestV then
+                                    bestV, part = v, d
+                                end
+                            end
+                        end
+                    end
+                    if part then
+                        local cf, sz = part.CFrame, part.Size
+                        local axes = { { sz.X, cf.RightVector }, { sz.Y, cf.UpVector }, { sz.Z, cf.LookVector } }
+                        table.sort(axes, function(u, v)
+                            return u[1] < v[1]
+                        end)
+                        local thin, nrm = axes[1][1], axes[1][2]
+                        if math.abs(nrm.Y) > 0.7 then
+                            thin, nrm = axes[2][1], axes[2][2]
+                        end
+                        local sgn = (meP - cf.Position):Dot(nrm) >= 0 and 1 or -1
+                        local stand = cf.Position + nrm * sgn * (thin / 2 + 4)
+                        if hitTried[x] == 1 then
+                            rlog(("  Sewer Gangs: mặt tường %s (%dx%dx%d) -> đứng ở (%d,%d,%d)"):format(part.Name, sz.X, sz.Y, sz.Z, stand.X, stand.Y, stand.Z))
+                        end
+                        local t0 = os.clock()
+                        while os.clock() - t0 < 12 and x.Parent and Settings[T_FULL] and not skipNow do
+                            getgenv().KairoSecretCritical = os.clock() + 5
+                            toTarget(CFrame.lookAt(stand, Vector3.new(cf.Position.X, stand.Y, cf.Position.Z)))
+                            local r = hrp()
+                            if r and ((r.Position - stand).Magnitude < 8 or os.clock() - t0 > 5) then
+                                m1(nil, cf.Position)
+                            end
+                            task.wait(0.12)
+                        end
+                        if not x.Parent then
+                            rlog("  Sewer Gangs: đã phá " .. x.Name)
+                        end
+                    else
+                        hitThing(x, 3)
+                    end
+                    return true
+                end
+            end
+        end
+        -- nút thật trong game: Map.Fountain.Cranes.CraneBonus.Platform.SewerEntrancePrompt "Lift Crane / Sewer Crane"
+        -- (log trước: thấy nút này nhưng bấm từ xa 657 stud nên không ăn) -> bay tới sát bệ rồi mới bấm
+        local sep
+        pcall(function()
+            local pl = workspace.Map.Fountain.Cranes.CraneBonus.Platform
+            for _, d in ipairs(pl:GetDescendants()) do
+                if d:IsA("ProximityPrompt") then
+                    sep = d
+                    break
+                end
+            end
+        end)
+        -- dự phòng: tìm theo TÊN nút (không phụ thuộc ngôn ngữ), rồi theo chữ Anh/Việt trên nút
+        if not sep then
+            pcall(function()
+                local fm = workspace.Map:FindFirstChild("Fountain") or workspace.Map
+                for _, d in ipairs(fm:GetDescendants()) do
+                    if d:IsA("ProximityPrompt") then
+                        local tx = (d.Name .. " " .. d.ActionText .. " " .. d.ObjectText):lower()
+                        if d.Name == "SewerEntrancePrompt" or tx:find("crane", 1, true) or tx:find("sewer", 1, true)
+                            or tx:find("cần cẩu", 1, true) or tx:find("cần trục", 1, true) or tx:find("cống", 1, true) or tx:find("nâng", 1, true) then
+                            sep = d
+                            if d.Name == "SewerEntrancePrompt" then
+                                break
+                            end
+                        end
+                    end
+                end
+            end)
+            if sep and not c.loggedSepAlt then
+                c.loggedSepAlt = true
+                rlog("  Sewer Gangs: tìm thấy nút cần cẩu dự phòng: " .. sep:GetFullName() .. " [" .. sep.ActionText .. "]")
+            end
+        end
+        -- bấm nâng 1 lần rồi thử nhảy xuống cống; nhảy 3 lần chưa vào được mới bấm nâng lại
+        if sep and sep.Enabled and ((c.craneN or 0) == 0 or ((c.dropN or 0) >= 3 * (c.craneN or 1) and (c.craneN or 0) < 4)) and not inSewer then
+            local par = sep.Parent
+            local wp = par and (par:IsA("Attachment") and par.WorldPosition or (par:IsA("BasePart") and par.Position))
+            if wp then
+                c.craneOrig = c.craneOrig or wp
+                c.note = vi() and "nâng cần cẩu xuống cống (Lift Crane)" or "lifting the sewer crane"
+                flyTo(wp + Vector3.new(0, 2, 2), 30)
+                local r = hrp()
+                if r and (r.Position - wp).Magnitude < (sep.MaxActivationDistance + 4) then
+                    c.craneN = (c.craneN or 0) + 1
+                    rlog(("  Sewer Gangs: bấm '%s / %s' ở sát bệ (lần %d, cách %d)"):format(sep.ActionText, sep.ObjectText, c.craneN, (r.Position - wp).Magnitude))
+                    firePrompt(sep)
+                    task.wait(3)
+                end
+                return true
+            end
+        end
+        if (c.craneN or 0) > 0 and not c.loggedAfterCrane then
+            c.loggedAfterCrane = true
+            c.surroundLogged = nil
+            rlog("  Sewer Gangs: đã nâng cần cẩu -> nhảy xuống miệng cống dưới chỗ bệ treo")
+        end
+        -- video 43:44: nâng bệ lên thì lộ MIỆNG CỐNG tròn ngay dưới chỗ bệ treo -> nhảy xuống là vào <Sewers>
+        if (c.craneN or 0) > 0 and c.craneOrig and not inSewer and (c.dropN or 0) < 12 then
+            c.dropN = (c.dropN or 0) + 1
+            c.note = vi() and "nhảy xuống miệng cống" or "dropping into the manhole"
+            local o = c.craneOrig
+            for i = 0, 12 do
+                toTarget(CFrame.new(o.X, o.Y - i * 2, o.Z))
+                task.wait(0.15)
+                local rp = hrp()
+                if rp and (rp.Position - center).Magnitude > 3000 then
+                    break -- đã bị game đưa vào cống
+                end
+            end
+            for _ = 1, 20 do
+                task.wait(0.1)
+                local rp = hrp()
+                if rp and (rp.Position - center).Magnitude > 3000 then
+                    -- vào cống rồi: HỦY lệnh bay đang chạy, kẻo bị kéo ngược ra
+                    pcall(function()
+                        TweenManager.CancelCurrent()
+                    end)
+                    toTarget(CFrame.new(rp.Position))
+                    c.anchored = true
+                    break
+                end
+            end
+            local p2 = hrp() and hrp().Position
+            rlog(("  Sewer Gangs: thả xuống miệng cống lần %d -> đang ở (%d,%d,%d)"):format(c.dropN, p2 and p2.X or 0, p2 and p2.Y or 0, p2 and p2.Z or 0))
+            return true
+        end
+        if inSewer then
+            -- trong cống mà chưa thấy quái/tường: đứng yên chờ (KHÔNG bấm nút nào - có nút "Leave Sewers")
+            c.note = vi() and "trong cống: chờ băng nhóm xuất hiện" or "in the sewer: waiting for the gang"
+            toTarget(CFrame.new(meP))
+            task.wait(1)
+            return true
+        end
+        logSurroundings(c, "Sewer Gangs", (hrp() and hrp().Position) or center, 300)
+        if promptContains({ "sewer", "cống", "enter", "descend", "manhole", "climb", "go down", "hatch" }, (hrp() and hrp().Position) or center, 80, { "leave", "rời", "exit", "thoát" }) then
+            c.note = vi() and "vào cống" or "entering the sewer"
+            task.wait(2)
+            return true
+        end
+        -- video: nghe Rumor ở Freezeburg Quest Giver -> tới cái bệ treo dây ở cảng, bấm nút trên bệ -> lộ nắp cống, nhảy xuống
+        -- -> đánh băng nhóm + phá tường gạch -> trùm Megalo Brute -> rương -> về Quest Giver.
+        -- Không có nút nào quanh bệ (game chưa bật bí mật) thì đi làm việc khác, không đứng chờ.
+        local lm = loadedMoment(name)
+        -- bí mật đang diễn ra: bấm mọi nút (trừ mua bán) gần mình/bệ treo, ghi lại tên nút để biết đúng nút nào
+        if lm and lm.Active then
+            local pp = promptContains({ "" }, (hrp() and hrp().Position) or center, 120, { "buy", "mua", "sell", "bán", "shop", "talk", "nói" })
+            if pp then
+                rlog(("  Sewer Gangs: bấm nút '%s %s' (%s)"):format(pp.ActionText, pp.ObjectText, pp:GetFullName():sub(-60)))
+                c.note = vi() and "bấm nút xuống cống" or "pressing sewer prompt"
+                task.wait(2)
+                return true
+            end
+        end
+        c.waitSince = c.waitSince or os.clock()
+        if os.clock() - c.waitSince > 20 and not (lm and lm.Active) and not sep then
+            rlog("  Sewer Gangs: không có nút xuống cống quanh bệ và game báo chưa diễn ra -> chưa tới lượt, làm việc khác")
+            mustWait[name] = true
+            getgenv().KairoSkipReason = "chưa có nút xuống cống (băng nhóm chưa xuất hiện)"
+            skipNow = true
+            return false
+        end
+        c.note = vi() and "chờ băng nhóm xuất hiện" or "waiting for the gang"
+        return false
+    end
+
+    -- ===== Lookout (Middle Town): Experienced Captain có thêm lựa chọn "Lookout" -> canh tàu -> cảnh cuối (FinishFinale)
+    -- mở hội thoại NPC như người chơi bấm vào NPC (nút/ClickDetector trong NPC, hoặc bộ điều khiển tương tác của game)
+    local function dcActive()
+        local a = false
+        pcall(function()
+            a = require(RS.DialogueController).Active and true or false
+        end)
+        return a
+    end
+    local function openNpcDialogue(c, npcName)
+        -- hội thoại đã mở sẵn (người chơi bấm tay, hoặc lần trước mở chậm) -> dùng luôn
+        if dcActive() then
+            return true
+        end
+        -- giữ hội thoại: game mở hội thoại chậm vài giây, không cho bộ tự-đóng đóng mất
+        getgenv().KairoHoldDialogue = math.max(getgenv().KairoHoldDialogue or 0, os.clock() + 25)
+        local model = findNpc(npcName)
+        local tried = {}
+        if model then
+            for _, d in ipairs(model:GetDescendants()) do
+                if d:IsA("ProximityPrompt") then
+                    tried[#tried + 1] = "prompt:" .. (d.ActionText ~= "" and d.ActionText or d.Name)
+                    pcall(function()
+                        d.HoldDuration = 0
+                        fireproximityprompt(d)
+                    end)
+                elseif d:IsA("ClickDetector") then
+                    tried[#tried + 1] = "click:" .. d.Name
+                    pcall(fireclickdetector, d)
+                end
+                if dcActive() then
+                    break
+                end
+            end
+        end
+        task.wait(0.5)
+        -- nút "Interact" to trên đầu NPC (Billboard của game, không phải ProximityPrompt): bấm nó
+        if not dcActive() then
+            local btns, seenB = {}, {}
+            local function addBtn(g)
+                if typeof(g) ~= "Instance" then
+                    return
+                end
+                local list = { g }
+                for _, d in ipairs(g:GetDescendants()) do
+                    list[#list + 1] = d
+                end
+                for _, d in ipairs(list) do
+                    if d:IsA("GuiButton") and not seenB[d] then
+                        seenB[d] = true
+                        btns[#btns + 1] = d
+                    end
+                end
+            end
+            pcall(function()
+                local npc = require(RS.NPCManager).getNPCsByName(npcName)[1]
+                local ic = npc and npc._interactionController
+                local bb = ic and ic.Billboards
+                if type(bb) == "table" then
+                    for _, v in pairs(bb) do
+                        if type(v) == "table" then
+                            for _, v2 in pairs(v) do
+                                addBtn(v2)
+                            end
+                        else
+                            addBtn(v)
+                        end
+                    end
+                end
+            end)
+            pcall(function()
+                for _, d in ipairs(LP.PlayerGui:GetDescendants()) do
+                    if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text:lower():find("interact") then
+                        local b = d:IsA("GuiButton") and d or d:FindFirstAncestorWhichIsA("GuiButton")
+                        if b then
+                            addBtn(b)
+                        else
+                            local bg = d:FindFirstAncestorWhichIsA("BillboardGui")
+                            if bg then
+                                addBtn(bg)
+                            end
+                        end
+                    end
+                end
+            end)
+            for _, g in ipairs(btns) do
+                tried[#tried + 1] = "nút:" .. g:GetFullName():sub(-60)
+                local fired = false
+                for _, sig in ipairs({ "Activated", "MouseButton1Click", "MouseButton1Down", "MouseButton1Up", "TouchTap" }) do
+                    pcall(function()
+                        for _, cn in ipairs(getconnections(g[sig])) do
+                            cn:Fire()
+                            fired = true
+                        end
+                    end)
+                    if dcActive() then
+                        break
+                    end
+                end
+                task.wait(0.4)
+                if not dcActive() and g.Visible and g.AbsoluteSize.X > 0 then
+                    pcall(function()
+                        local ctr = g.AbsolutePosition + g.AbsoluteSize / 2
+                        local sg = g:FindFirstAncestorOfClass("ScreenGui")
+                        local add = (sg and not sg.IgnoreGuiInset) and GuiService:GetGuiInset().Y or 0
+                        VIM:SendMouseButtonEvent(ctr.X, ctr.Y + add, 0, true, game, 1)
+                        task.wait(0.05)
+                        VIM:SendMouseButtonEvent(ctr.X, ctr.Y + add, 0, false, game, 1)
+                    end)
+                    tried[#tried] = tried[#tried] .. (fired and "(sự kiện+bấm)" or "(bấm)")
+                    task.wait(0.6)
+                end
+                if dcActive() then
+                    break
+                end
+            end
+        end
+        -- thử phím E (bản PC), gọi hàm của NPC, và chạm vào chữ "Interact" trên màn hình
+        if not dcActive() then
+            pcall(function()
+                VIM:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                task.wait(0.1)
+                VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                tried[#tried + 1] = "phím E"
+            end)
+            task.wait(0.8)
+            if not dcActive() then
+                pcall(function()
+                    local NM = require(RS.NPCManager)
+                    local npc = NM.getNPCsByName(npcName)[1]
+                    for _, m in ipairs({ "Interact", "interact", "Talk", "talk", "StartDialogue", "startDialogue", "OpenDialogue", "openDialogue", "onInteract", "OnInteract", "Activate", "activate" }) do
+                        if npc and type(npc[m]) == "function" then
+                            tried[#tried + 1] = "npc:" .. m
+                            pcall(npc[m], npc)
+                            task.wait(1)
+                            if dcActive() then
+                                break
+                            end
+                        end
+                    end
+                    if not dcActive() then
+                        for _, m in ipairs({ "interact", "Interact", "interactWith", "talkTo", "startDialogue", "openDialogue" }) do
+                            if type(NM[m]) == "function" then
+                                tried[#tried + 1] = "NPCManager." .. m
+                                pcall(NM[m], npc)
+                                task.wait(1)
+                                if dcActive() then
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end)
+            end
+            if not dcActive() then
+                -- chữ "Interact" là BillboardGui gắn trên NPC: tính vị trí trên màn hình rồi chạm vào
+                pcall(function()
+                    local cam = workspace.CurrentCamera
+                    -- chỉ tìm trong thư mục NPC (quét cả workspace rất nặng, gây giật lag)
+                    local npcRoot = workspace:FindFirstChild("NPCs")
+                    local npcModel = npcRoot and npcRoot:FindFirstChild(npcName)
+                    for _, root in ipairs({ npcModel or npcRoot or workspace, LP.PlayerGui }) do
+                        for _, d in ipairs(root:GetDescendants()) do
+                            if d:IsA("TextLabel") and (d.Text:lower():find("interact") or d.Text:lower():find("tương tác")) then
+                                local bg = d:FindFirstAncestorWhichIsA("BillboardGui")
+                                local ad = bg and (bg.Adornee or bg.Parent)
+                                local wp = ad and typeof(ad) == "Instance" and (ad:IsA("BasePart") and ad.Position or (ad:IsA("Model") and ad:GetPivot().Position))
+                                if wp then
+                                    local sp, on = cam:WorldToViewportPoint(wp + (bg.StudsOffset or Vector3.zero) + (bg.StudsOffsetWorldSpace or Vector3.zero))
+                                    tried[#tried + 1] = ("chữ Interact %s (màn hình %d,%d %s)"):format(bg:GetFullName():sub(-50), sp.X, sp.Y, tostring(on))
+                                    if on then
+                                        VIM:SendMouseButtonEvent(sp.X, sp.Y, 0, true, game, 1)
+                                        task.wait(0.05)
+                                        VIM:SendMouseButtonEvent(sp.X, sp.Y, 0, false, game, 1)
+                                        task.wait(0.8)
+                                    end
+                                    if dcActive() then
+                                        return
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end)
+            end
+        end
+        if not dcActive() then
+            pcall(function()
+                local npc = require(RS.NPCManager).getNPCsByName(npcName)[1]
+                local ic = npc and npc._interactionController
+                if ic then
+                    for _, m in ipairs({ "Interact", "interact", "Trigger", "trigger", "OnInteract", "onInteract", "Activate", "activate", "Fire", "fire" }) do
+                        if type(ic[m]) == "function" then
+                            tried[#tried + 1] = "ic:" .. m
+                            pcall(ic[m], ic)
+                            task.wait(1)
+                            if dcActive() then
+                                break
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+        local ok = dcActive()
+        -- game hay mở hội thoại trễ 1-3 giây sau khi bấm: chờ thêm rồi mới kết luận
+        for _ = 1, 8 do
+            if ok then
+                break
+            end
+            task.wait(0.4)
+            ok = dcActive()
+        end
+        rlog(("  mở hội thoại %s: %s -> %s"):format(npcName, #tried > 0 and table.concat(tried, ", ") or "không có nút nào",
+            ok and "đã mở" or "chưa mở"))
+        return ok
+    end
+    getgenv().KairoOpenNpcDialogue = openNpcDialogue
+
+    -- ghép chữ đang hiện trong khung hội thoại (game vẽ từng chữ cái riêng) để đọc lời NPC
+    local function dialogueText()
+        local parts = {}
+        pcall(function()
+            for _, g in ipairs(LP.PlayerGui:GetDescendants()) do
+                if (g:IsA("TextLabel") or g:IsA("TextButton")) and g.Visible and g.AbsoluteSize.X > 0 and #g.Text > 0 then
+                    local anc = g:FindFirstAncestorWhichIsA("ScreenGui")
+                    local an = anc and anc.Name:lower() or ""
+                    if an:find("dialog") or g:FindFirstAncestor("Dialogue") or g:FindFirstAncestor("DialogueFrame") then
+                        parts[#parts + 1] = { y = math.floor(g.AbsolutePosition.Y / 6), x = g.AbsolutePosition.X, t = g.Text }
+                    end
+                end
+            end
+        end)
+        table.sort(parts, function(a1, a2)
+            if a1.y ~= a2.y then
+                return a1.y < a2.y
+            end
+            return a1.x < a2.x
+        end)
+        local out = {}
+        for _, pt in ipairs(parts) do
+            out[#out + 1] = pt.t
+        end
+        return (table.concat(out, ""):gsub("<[^>]+>", ""))
+    end
+    getgenv().KairoDialogueText = dialogueText
+    -- "Ask about lookout duty again in 7h 19m" -> số giây
+    local function parseWait(txt)
+        local low = txt:lower():gsub("[^%w]", "") -- bỏ ký tự lạ "???" để đọc được giờ
+        local seg = low:match("againin([%dhms]+)")
+        if not seg then
+            return nil
+        end
+        local secs = 0
+        for n, u in seg:gmatch("(%d+)([hms])") do
+            secs += tonumber(n) * (u == "h" and 3600 or u == "m" and 60 or 1)
+        end
+        return secs > 0 and secs or nil
+    end
+    HS.LOOKOUT_FILE = "Kairo Hub/lookout_ready_" .. tostring(LP.UserId) .. ".txt"
+    -- canh tàu: game giữ danh sách tàu (Manifest: Boat, SailColor, FlagColor, HullColor) trong module Observation
+    -- -> đọc thẳng danh sách đó để trả lời câu hỏi "có bao nhiêu tàu X cờ/buồm/thân màu Y"
+    local function lookoutManifest()
+        local found
+        pcall(function()
+            local obs = require(RS.BonusMoments.Lookout.Observation)
+            local gu = (debug and debug.getupvalues) or getupvalues
+            for _, fn in pairs(obs) do
+                if type(fn) == "function" and gu then
+                    for _, v in pairs(gu(fn)) do
+                        if type(v) == "table" and type(rawget(v, "Manifest")) == "table" and #v.Manifest > 0 then
+                            found = v.Manifest
+                        end
+                    end
+                end
+            end
+        end)
+        return found
+    end
+    local function lookoutAnswer(question, manifest)
+        local q = question:lower():gsub("[^%a]", "")
+        local boat
+        if q:find("grandbrigade") then
+            boat = "Grand Brigade"
+        elseif q:find("brigade") then
+            boat = "Brigade"
+        elseif q:find("sloop") then
+            boat = "Sloop"
+        elseif q:find("dingh") then
+            boat = "Dinghy"
+        end
+        local field
+        if q:find("flag") then
+            field = "FlagColor"
+        elseif q:find("sail") then
+            field = "SailColor"
+        elseif q:find("hull") then
+            field = "HullColor"
+        end
+        local color
+        for _, col in ipairs({ "White", "Black", "Orange", "Green", "Brown", "Red", "Blue", "Gray" }) do
+            if q:find("had" .. col:lower()) or q:find(col:lower() .. (field and field:sub(1, 4):lower() or "")) then
+                color = col
+                break
+            end
+        end
+        if not (boat and field and color and manifest) then
+            return nil, ("chưa hiểu câu hỏi (tàu=%s, phần=%s, màu=%s, danh sách=%s)"):format(tostring(boat), tostring(field), tostring(color), tostring(manifest and #manifest))
+        end
+        local n = 0
+        for _, e in ipairs(manifest) do
+            if e.Boat == boat and e[field] == color then
+                n += 1
+            end
+        end
+        return n, ("%s có %s màu %s: %d chiếc (trong %d tàu)"):format(boat, field, color, n, #manifest)
+    end
+
+    function STEP.lookoutStep(c)
+        local name = "Lookout"
+        sendInit(c, name)
+        -- Captain đã báo phải chờ (vd 7 tiếng): nhớ giờ đó (lưu file, giữ cả khi vào lại game) và bỏ qua tới lúc đó
+        if not getgenv().KairoLookoutReadyAt then
+            pcall(function()
+                if isfile(HS.LOOKOUT_FILE) then
+                    getgenv().KairoLookoutReadyAt = tonumber(readfile(HS.LOOKOUT_FILE))
+                end
+            end)
+        end
+        local readyAt = getgenv().KairoLookoutReadyAt
+        if readyAt and os.time() < readyAt then
+            local left = readyAt - os.time()
+            getgenv().KairoSkipReason = ("Captain bảo hỏi lại sau %dh%02dm"):format(left // 3600, (left % 3600) // 60)
+            skipNow = true
+            return false
+        end
+        -- hỏi thẳng server tiến độ phần giới thiệu (mã game: GetProgress -> IntroVisits/Unlocked/SecondsRemaining).
+        -- Captain bắt quay lại 3 lần, mỗi lần chờ nhiều giờ (vd "hỏi lại sau 8g 0p") -> không hỏi dồn, nhớ giờ rồi làm việc khác
+        local lmP = loadedMoment(name)
+        if lmP and os.clock() - (c.progAt or 0) > 30 then
+            c.progAt = os.clock()
+            local okP, pr = pcall(function()
+                return lmP:InvokeServer("GetProgress")
+            end)
+            if okP and type(pr) == "table" then
+                rlog(("  Lookout: tiến độ server: lần hỏi=%s/3, mở khóa=%s, còn chờ=%ss, kỷ lục=%s/4"):format(
+                    tostring(pr.IntroVisits), tostring(pr.Unlocked), tostring(pr.SecondsRemaining), tostring(pr.BestRounds)))
+                local secs = tonumber(pr.SecondsRemaining) or 0
+                if pr.Unlocked ~= true and secs > 5 then
+                    local at = os.time() + math.floor(secs)
+                    getgenv().KairoLookoutReadyAt = at
+                    pcall(writefile, HS.LOOKOUT_FILE, tostring(at))
+                    getgenv().KairoSkipReason = ("Captain bảo hỏi lại sau %dh%02dm (server)"):format(secs // 3600, (secs % 3600) // 60)
+                    skipNow = true
+                    return false
+                end
+            else
+                rlog("  Lookout: không đọc được tiến độ server: " .. tostring(pr))
+            end
+        end
+        local _, npcPos = findNpc("Experienced Captain")
+        local cap = npcPos or Vector3.new(-1130, 8, 1717)
+        c.note = vi() and "nói chuyện Experienced Captain (Lookout)" or "talking to the Experienced Captain"
+        flyTo(cap + Vector3.new(0, 3, 4), 15)
+        -- lựa chọn Lookout chỉ hiện khi: đang ở Middle Town + bí mật chưa xong + game có "lời mời" (getDialogueOffer)
+        if os.clock() - (c.diagAt or 0) > 60 then
+            c.diagAt = os.clock()
+            local info = {}
+            info[#info + 1] = "vị trí=" .. tostring(LP:GetAttribute("CurrentLocation"))
+            local lm = loadedMoment(name)
+            info[#info + 1] = "đã nạp=" .. tostring(lm ~= nil) .. " xong=" .. tostring(lm and lm.Completed)
+            local okO, offer = pcall(function()
+                return require(RS.DialoguesList.NPCs.Lookout).getDialogueOffer(lm)
+            end)
+            if okO and type(offer) == "table" then
+                local parts = {}
+                for k, v in pairs(offer) do
+                    parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
+                end
+                info[#info + 1] = "lời mời={" .. table.concat(parts, ", ") .. "}"
+            else
+                info[#info + 1] = "lời mời=" .. tostring(offer)
+            end
+            info[#info + 1] = "NPC=" .. tostring(npcPos ~= nil)
+            rlog("  Lookout: kiểm tra: " .. table.concat(info, ", "))
+            if okO and offer == nil and lm then
+                c.noOffer = (c.noOffer or 0) + 1
+                if c.noOffer >= 3 then
+                    getgenv().KairoSkipReason = "game chưa cho mời Lookout (có thể đang thời gian chờ)"
+                    skipNow = true
+                    return false
+                end
+            end
+        end
+        -- đã hỏi "Ask about lookout duty" mà Captain bảo quay lại sau ("Still here? Come back when I've had time to think"):
+        -- game sẽ gửi IntroductionCooldownElapsed khi hết thời gian chờ -> chờ sự kiện đó rồi mới hỏi lại
+        local elapsed = MEV[name] and MEV[name]["IntroductionCooldownElapsed"]
+        if elapsed and elapsed.t ~= c.elapsedSeen then
+            c.elapsedSeen = elapsed.t
+            c.askedAt = nil
+            c.talkAt = 0
+            rlog("  Lookout: game báo hết thời gian chờ (IntroductionCooldownElapsed) -> hỏi Captain lại")
+        end
+        local saEv = MEV[name] and MEV[name].SetActive
+        local started = saEv and c.askedAt and saEv.t >= c.askedAt - 1
+        if c.askedAt and os.clock() - c.askedAt > 25 and not started then
+            -- hỏi xong 25 giây mà không vào canh tàu: Captain đang bắt chờ (thường vài tiếng) -> làm việc khác, 30 phút sau thử lại
+            if not getgenv().KairoLookoutReadyAt or getgenv().KairoLookoutReadyAt < os.time() then
+                getgenv().KairoLookoutReadyAt = os.time() + 1800
+            end
+            getgenv().KairoSkipReason = "Captain bảo hỏi lại sau (không đọc được giờ) - thử lại sau 30 phút"
+            skipNow = true
+            return false
+        end
+        -- vừa canh xong: game chiếu cảnh cuối (Marines, Doghouse...) -> đứng yên chờ, không mở lại hội thoại
+        local saE = MEV[name] and MEV[name].SetActive
+        if saE and saE.args[1] == false and c.askedAt and saE.t > c.askedAt and os.clock() - saE.t < 45 then
+            c.note = vi() and "chờ cảnh cuối Lookout" or "waiting for the Lookout cutscene"
+            task.wait(1)
+            return true
+        end
+        if c.askedAt and os.clock() - c.askedAt < 25 then
+            c.note = (vi() and "Captain bảo chờ, đợi game báo (%ds)" or "waiting for the Captain (%ds)"):format(math.floor(150 - (os.clock() - c.askedAt)))
+            task.wait(1)
+            return true
+        end
+        if os.clock() - (c.talkAt or 0) > 20 then
+            c.talkAt = os.clock()
+            getgenv().KairoHoldDialogue = os.clock() + 15
+            if not openNpcDialogue(c, "Experienced Captain") then
+                local pp = promptContains({ "talk", "interact", "captain", "nói" }, cap, 40)
+                if not pp then
+                    pcall(function()
+                        RS.Modules.Net["RF/BonusMomentsGuide"]:InvokeServer("InteractQuestGiver", "TravelDressrosa")
+                    end)
+                end
+            end
+            local seen = {}
+            local idle = 0
+            local untilT = os.clock() + 28
+            while os.clock() < untilT and Settings[T_FULL] and not skipNow do
+                task.wait(0.7)
+                getgenv().KairoHoldDialogue = os.clock() + 5
+                local man = lookoutManifest()
+                if man and man ~= c.manifest then
+                    c.manifest = man
+                    local parts = {}
+                    for _, e in ipairs(man) do
+                        parts[#parts + 1] = ("%s(cờ %s, buồm %s, thân %s)"):format(tostring(e.Boat), tostring(e.FlagColor), tostring(e.SailColor), tostring(e.HullColor))
+                    end
+                    rlog(("  Lookout: đợt tàu %d chiếc: %s"):format(#man, table.concat(parts, ", ")))
+                end
+                local sa = MEV[name] and MEV[name].SetActive
+                if sa and sa.args[1] == true and c.askedAt and sa.t >= c.askedAt - 1 then
+                    untilT = math.max(untilT, os.clock() + 15) -- đang canh tàu: giữ vòng lặp
+                end
+                local active = false
+                pcall(function()
+                    active = require(RS.DialogueController).Active
+                end)
+                if not active then
+                    idle += 1
+                    local saI = MEV[name] and MEV[name].SetActive
+                    local obsOn = saI and saI.args[1] == true and c.askedAt and saI.t >= c.askedAt - 1
+                    if idle > 4 and not obsOn then
+                        break -- hội thoại đã đóng
+                    end
+                    if obsOn then
+                        c.note = vi() and "đang canh tàu (đếm tàu)" or "watching ships"
+                    end
+                else
+                    idle = 0
+                    local P = getgenv().KairoPressDialogueOption
+                    local picked = P and P({ "lookout", "keep", "cảnhgiác", "cảnh", "canh", "trông", "ship", "tàu", "help", "giúp", "yes", "có", "sure", "ok", "accept", "nhận", "i'll", "start", "bắt đầu", "ready", "sẵn sàng" }, { "leave", "bye", "rời", "tạm biệt", "travel", "đi tới", "second sea", "biển thứ", "nevermind", "no", "không" })
+                    -- ghi lại lời thoại đang hiện (để biết Captain nói gì sau khi chọn)
+                    local said = {}
+                    pcall(function()
+                        for _, g in ipairs(LP.PlayerGui:GetDescendants()) do
+                            if g:IsA("TextLabel") and g.Visible and #g.Text > 25 and g.AbsoluteSize.X > 0 and not g:FindFirstAncestorOfClass("GuiButton") then
+                                said[#said + 1] = g.Text:gsub("<[^>]+>", "")
+                                if #said >= 2 then
+                                    break
+                                end
+                            end
+                        end
+                    end)
+                    local dtxt = dialogueText()
+                    if #dtxt > 0 and dtxt ~= c.lastDtxt then
+                        c.lastDtxt = dtxt
+                        rlog("  Lookout: khung hội thoại: " .. dtxt:sub(1, 300))
+                    end
+                    -- câu hỏi đếm tàu sau khi canh: ghép chữ rời rồi trả lời theo danh sách tàu của game
+                    do
+                        local chars = {}
+                        pcall(function()
+                            for _, g in ipairs(LP.PlayerGui:GetDescendants()) do
+                                if g:IsA("TextLabel") and g.Visible and g.AbsoluteSize.X > 0 and #g.Text > 0 then
+                                    chars[#chars + 1] = { y = math.floor(g.AbsolutePosition.Y / 8), x = g.AbsolutePosition.X, t = g.Text }
+                                end
+                            end
+                        end)
+                        table.sort(chars, function(a1, a2)
+                            if a1.y ~= a2.y then
+                                return a1.y < a2.y
+                            end
+                            return a1.x < a2.x
+                        end)
+                        local buf = {}
+                        for _, ch in ipairs(chars) do
+                            buf[#buf + 1] = ch.t
+                        end
+                        local all = table.concat(buf)
+                        -- câu hỏi nằm giữa "smugglers" ... "how many": cắt đúng đoạn đó (tránh chữ rác của giao diện khác)
+                        local qs
+                        pcall(function()
+                            local roots = { LP.PlayerGui }
+                            pcall(function()
+                                roots[#roots + 1] = game:GetService("CoreGui")
+                            end)
+                            if gethui then
+                                pcall(function()
+                                    roots[#roots + 1] = gethui()
+                                end)
+                            end
+                            for _, root in ipairs(roots) do
+                                for _, g in ipairs(root:GetDescendants()) do
+                                    if g:IsA("TextLabel") or g:IsA("TextButton") or g:IsA("TextBox") then
+                                        local tx = g.Text
+                                        local okC, ct = pcall(function()
+                                            return g.ContentText
+                                        end)
+                                        if okC and type(ct) == "string" and #ct > #tx then
+                                            tx = ct
+                                        end
+                                        if tx:lower():find("smuggler") then
+                                            qs = tx:gsub("<[^>]+>", "")
+                                            return
+                                        end
+                                    end
+                                end
+                            end
+                        end)
+                        qs = qs or all:lower():gsub("[^%a]", ""):match("smugglers.-howmany")
+                        -- chưa thấy: đọc thẳng nội dung hội thoại đang mở trong bộ điều khiển hội thoại của game
+                        if not qs then
+                            pcall(function()
+                                local act = require(RS.DialogueController).getActiveDialogue()
+                                local seenT = {}
+                                local function deep(t, d)
+                                    if qs or d > 6 or seenT[t] then
+                                        return
+                                    end
+                                    seenT[t] = true
+                                    for k, v in pairs(t) do
+                                        if type(v) == "string" and v:lower():find("smuggler") then
+                                            qs = v
+                                            return
+                                        elseif type(v) == "table" then
+                                            deep(v, d + 1)
+                                        end
+                                    end
+                                end
+                                if type(act) == "table" then
+                                    deep(act, 0)
+                                    if not c.actLogged then
+                                        c.actLogged = true
+                                        local ks = {}
+                                        for k, v in pairs(act) do
+                                            ks[#ks + 1] = tostring(k) .. "=" .. (type(v) == "string" and v:sub(1, 80) or type(v))
+                                        end
+                                        rlog("  Lookout: hội thoại đang mở có: " .. table.concat(ks, ", "):sub(1, 600))
+                                    end
+                                end
+                            end)
+                        end
+                        if not qs and os.clock() - (c.qMissLog or 0) > 8 and all:find("Nevermind") then
+                            c.qMissLog = os.clock()
+                            local lo = all:lower():gsub("[^%a]", "")
+                            local i0 = lo:find("smug") or lo:find("flag") or lo:find("howm")
+                            rlog("  Lookout: chưa đọc được câu hỏi; chữ trên màn hình: " .. (i0 and lo:sub(math.max(1, i0 - 40), i0 + 120) or lo:sub(1, 200)))
+                        end
+                        local qi = qs and qs:lower():gsub("[^%a]", ""):find("howmany")
+                        if qi then
+                            local key = qs:sub(1, 160)
+                            if key ~= c.lastQ then
+                                c.lastQ = key
+                                local man = lookoutManifest() or c.manifest
+                                local n, why = lookoutAnswer(qs, man)
+                                rlog("  Lookout: câu hỏi: " .. key .. " -> " .. tostring(why))
+                                if n then
+                                    task.wait(0.5)
+                                    local P2 = getgenv().KairoPressDialogueOption
+                                    local ok2 = P2 and P2({ tostring(n) }, { "nevermind" })
+                                    rlog(("  Lookout: trả lời %d -> %s"):format(n, tostring(ok2)))
+                                end
+                            end
+                            untilT = math.max(untilT, os.clock() + 20)
+                        end
+                    end
+                    local waitS = parseWait(dtxt)
+                    if not waitS then
+                        -- game vẽ lời thoại từng chữ cái riêng: ghép mọi chữ đơn đang hiện theo dòng rồi đọc
+                        local chars = {}
+                        pcall(function()
+                            for _, g in ipairs(LP.PlayerGui:GetDescendants()) do
+                                if g:IsA("TextLabel") and g.Visible and g.AbsoluteSize.X > 0 and #g.Text > 0 and #g.Text <= 3 then
+                                    chars[#chars + 1] = { y = math.floor(g.AbsolutePosition.Y / 8), x = g.AbsolutePosition.X, t = g.Text }
+                                end
+                            end
+                        end)
+                        table.sort(chars, function(a1, a2)
+                            if a1.y ~= a2.y then
+                                return a1.y < a2.y
+                            end
+                            return a1.x < a2.x
+                        end)
+                        local buf = {}
+                        for _, ch in ipairs(chars) do
+                            buf[#buf + 1] = ch.t
+                        end
+                        local joined = table.concat(buf)
+                        if joined:lower():find("again") and joined ~= c.lastJoined then
+                            c.lastJoined = joined
+                            rlog("  Lookout: chữ ghép: " .. joined:sub(1, 200))
+                        end
+                        waitS = parseWait(joined)
+                    end
+                    if not waitS then
+                        pcall(function()
+                            for _, g in ipairs(LP.PlayerGui:GetDescendants()) do
+                                if g:IsA("TextLabel") and g.Visible and g.Text:lower():find("again") then
+                                    waitS = waitS or parseWait(g.Text:gsub("<[^>]+>", ""))
+                                end
+                            end
+                        end)
+                    end
+                    if waitS then
+                        local at = os.time() + waitS
+                        getgenv().KairoLookoutReadyAt = at
+                        pcall(function()
+                            if not isfolder("Kairo Hub") then
+                                makefolder("Kairo Hub")
+                            end
+                            writefile(HS.LOOKOUT_FILE, tostring(at))
+                        end)
+                        rlog(("  Lookout: Captain bảo hỏi lại sau %dh%02dm -> bỏ qua Lookout tới lúc đó"):format(waitS // 3600, (waitS % 3600) // 60))
+                        getgenv().KairoSkipReason = "Captain bảo hỏi lại sau " .. math.floor(waitS / 60) .. " phút"
+                        skipNow = true
+                        break
+                    end
+                    local sk = table.concat(said, " / ")
+                    if #sk > 0 and sk ~= c.lastSaid then
+                        c.lastSaid = sk
+                        rlog("  Lookout: lời thoại: " .. sk:sub(1, 300))
+                    end
+                    if picked then
+                        seen[#seen + 1] = picked
+                        rlog("  Lookout: chọn hội thoại: " .. tostring(picked))
+                        if not c.dcLogged then
+                            c.dcLogged = true
+                            pcall(function()
+                                local DC = require(RS.DialogueController)
+                                local ks = {}
+                                for k, v in pairs(DC) do
+                                    ks[#ks + 1] = tostring(k) .. "=" .. (type(v) == "string" and v:sub(1, 60) or type(v))
+                                end
+                                rlog("  Lookout: DialogueController có: " .. table.concat(ks, ", "):sub(1, 700))
+                            end)
+                        end
+                        local pl = tostring(picked):lower()
+                        if pl:find("lookout") or pl:find("keep") or pl:find("cảnh") or pl:find("canh") or (pl:find("giác") or pl:find("gác")) then
+                            -- chờ Captain trả lời; nếu là câu "quay lại sau" thì giữ hội thoại mở chờ game báo hết giờ
+                            c.askedAt = os.clock()
+                            if tostring(picked):lower():find("ask") then
+                                c.askN = (c.askN or 0) + 1
+                            end
+                            rlog(("  Lookout: đã chọn %s (lần hỏi %d)"):format(tostring(picked), c.askN or 0))
+                            if (c.askN or 0) > 3 then
+                                getgenv().KairoSkipReason = "Captain vẫn bảo quay lại sau (thời gian chờ dài) - thử lại sau"
+                                skipNow = true
+                            end
+                            untilT = math.max(untilT, os.clock() + 20)
+                        end
+                    elseif P and not P({}, nil, "PageButton") and not c.loggedBtns then
+                        -- không có lựa chọn hợp và không có nút sang trang: ghi lại các nút đang hiện
+                        c.loggedBtns = true
+                        local list = {}
+                        pcall(function()
+                            for _, g in ipairs(LP.PlayerGui:GetDescendants()) do
+                                if g:IsA("GuiButton") and g.Visible and g.AbsoluteSize.X > 0 and #list < 15 then
+                                    local t = g:IsA("TextButton") and g.Text or ""
+                                    for _, l in ipairs(g:GetDescendants()) do
+                                        if l:IsA("TextLabel") then
+                                            t = t .. l.Text
+                                        end
+                                    end
+                                    list[#list + 1] = g.Name .. "=" .. t:sub(1, 40)
+                                end
+                            end
+                        end)
+                        rlog("  Lookout: các nút trong hội thoại: " .. table.concat(list, " | "))
+                    end
+                end
+            end
+            if #seen == 0 then
+                rlog("  Lookout: không thấy lựa chọn Lookout trong hội thoại của Captain")
+            end
+            return true
+        end
+        -- đang canh tàu: game điều khiển camera, chỉ cần đứng yên chờ; ghi lại sự kiện để biết bước tiếp
+        c.note = vi() and "đang canh tàu (chờ)" or "observing"
+        task.wait(1)
+        return os.clock() - (c.talkAt or 0) < 60
+    end
+
+    -- ===== Temple Intel (Upper Skylands) - theo video hướng dẫn + mã game:
+    -- 1) nói với Sky Quest Giver 2, chọn lựa chọn về "old temple" rồi "I'll get it"
+    -- 2) phá bức tường giòn workspace.Map.SkyArea2.SkyTemple.Tree để vào đền
+    -- 3) game gửi Reveal (vị trí viên ngọc) -> câu đố cuộn dây chạy ở máy mình: gửi thẳng "Solved", rồi TakeIntel
+    -- 4) bão nổi lên: chạy ra, quay lại Sky Quest Giver 2 giao tài liệu
+    function STEP.templeStep(c)
+        local name = "Temple Intel"
+        local lm = loadedMoment(name)
+        local ev = MEV[name] or {}
+        local giver = "Sky Quest Giver 2"
+        local _, gpos = findNpc(giver)
+        -- 4) đã lấy tài liệu -> giao cho Sky Quest Giver 2
+        if c.tookIntel then
+            c.note = vi() and "mang tài liệu về cho Sky Quest Giver 2" or "returning the intel"
+            -- game: "Đã lấy <Tin Mật>. Hãy ra khỏi dưới tầng đá và chạy đi" -> bay thẳng lên khỏi đền trước rồi mới về NPC
+            if not c.escaped then
+                c.escaped = true
+                local r = hrp()
+                if r then
+                    rlog("  Temple Intel: bay lên khỏi đền (đang có bão)")
+                    flyTo(r.Position + Vector3.new(0, 160, 0), 12)
+                end
+            end
+            if gpos then
+                flyTo(gpos + Vector3.new(0, 2, 3), 40)
+            end
+            if os.clock() - (c.handAt or 0) > 15 then
+                c.handAt = os.clock()
+                getgenv().KairoHoldDialogue = os.clock() + 30
+                if dcActive() or openNpcDialogue(c, giver) then
+                    for _ = 1, 12 do
+                        task.wait(0.7)
+                        getgenv().KairoHoldDialogue = os.clock() + 4
+                        local P = getgenv().KairoPressDialogueOption
+                        local picked = P and P({ "hand", "intel", "give", "here", "đưa", "giao", "temple", "tinmật", "tin mật", "đây", "tinđồn", "tin đồn" }, { "leave", "bye", "never", "walk away", "bỏ qua", "biệt", "lính", "thần" })
+                        if picked then
+                            rlog("  Temple Intel: chọn " .. tostring(picked))
+                        elseif P then
+                            P({}, nil, "PageButton")
+                        end
+                    end
+                end
+            end
+            return true
+        end
+        -- 3) đã lộ viên ngọc: giải câu đố + lấy tài liệu
+        local rv = ev.Reveal
+        local gem = rv and typeof(rv.args[1]) == "Vector3" and rv.args[1] or nil
+        if gem and lm then
+            c.note = vi() and "giải câu đố cuộn dây, lấy tài liệu" or "solving the coil puzzle"
+            if not c.loggedGem then
+                c.loggedGem = true
+                rlog("  Temple Intel: viên ngọc ở " .. tostring(gem))
+            end
+            flyTo(gem + Vector3.new(0, 2, 6), 30)
+            if not c.solved then
+                c.solved = true
+                fireLog(c, name, "Solved")
+                task.wait(1.5)
+            end
+            local ok, r = pcall(function()
+                return lm:InvokeServer("TakeIntel")
+            end)
+            if os.clock() - (c.takeLog or 0) > 10 then
+                c.takeLog = os.clock()
+                rlog(("  Temple Intel: TakeIntel -> %s %s"):format(tostring(ok), tostring(r)))
+            end
+            if ok and r == true then
+                c.tookIntel = true
+                rlog("  Temple Intel: đã lấy tài liệu -> chạy ra khỏi đền, mang về")
+            end
+            task.wait(1)
+            return true
+        end
+        -- 1) BẮT BUỘC nói với Sky Quest Giver 2 trước (chọn "The old temple" -> "I'll get it"), chưa nhận việc thì tường không phá được
+        -- chưa biết NPC ở đâu (chưa nạp): bay về Skylands trên chờ NPC hiện ra, KHÔNG được bỏ qua bước này để đi đánh tường
+        if not c.accepted and not gpos then
+            c.note = vi() and "tìm Sky Quest Giver 2" or "looking for Sky Quest Giver 2"
+            c.noGiverAt = c.noGiverAt or os.clock()
+            if not c.loggedNoGiver then
+                c.loggedNoGiver = true
+                rlog("  Temple Intel: chưa thấy Sky Quest Giver 2 -> bay về Skylands trên chờ NPC hiện ra (phải nhận việc trước khi phá tường)")
+            end
+            local isl = ISL["SkyArea2"]
+            if isl then
+                flyTo(isl + Vector3.new(0, 20, 0), 30)
+                pcall(function()
+                    LP:RequestStreamAroundAsync(isl, 5)
+                end)
+            end
+            if os.clock() - c.noGiverAt > 45 then
+                getgenv().KairoSkipReason = "không tìm thấy Sky Quest Giver 2 để nhận việc"
+                skipNow = true
+                return false
+            end
+            task.wait(1)
+            return true
+        end
+        if not c.accepted and gpos then
+            c.note = vi() and "nói với Sky Quest Giver 2 (nhận việc đền cổ)" or "talking to Sky Quest Giver 2"
+            flyTo(gpos + Vector3.new(0, 2, 3), 40) -- đứng sát NPC (3 stud): chữ Interact chỉ hiện khi ở gần
+            if os.clock() - (c.talkAt or 0) < 6 and not dcActive() then
+                return true
+            end
+            c.talkAt = os.clock()
+            c.talkN = (c.talkN or 0) + 1
+            getgenv().KairoHoldDialogue = os.clock() + 30
+            if dcActive() or openNpcDialogue(c, giver) then
+                for _ = 1, 24 do
+                    task.wait(0.6)
+                    getgenv().KairoHoldDialogue = os.clock() + 4
+                    local P = getgenv().KairoPressDialogueOption
+                    -- không có lựa chọn "The old temple" (chỉ có Tin đồn / Biệt Đội...): game chưa giao việc này -> chờ
+                    local txtAll = dialogueText():lower()
+                    if (txtAll:find("tinđồn") or txtAll:find("rumor") or txtAll:find("biệt")) and not txtAll:find("old") and not txtAll:find("đền")
+                        and not txtAll:find("get") and not txtAll:find("lấy") and (c.rumorTried or 0) < 3 then
+                        -- thử bấm "Tin đồn" (Rumor): có thể chính nó dẫn vào chuyện đền cổ / mở ra lựa chọn "The old temple"
+                        c.rumorTried = (c.rumorTried or 0) + 1
+                        local pr = P and P({ "tinđồn", "tin đồn", "tin đồ", "rumor" }, { "biệt", "lính", "linh", "thần", "bỏ qua" })
+                        rlog(("  Temple Intel: không thấy 'The old temple', bấm Tin đồn (lần %d) -> %s"):format(c.rumorTried, tostring(pr)))
+                        task.wait(1.5)
+                        -- NPC kể chuyện đền cổ qua nhiều trang: bấm sang trang tới khi hiện lựa chọn "Tôi sẽ lấy..."
+                        local heard = ""
+                        for _ = 1, 8 do
+                            getgenv().KairoHoldDialogue = os.clock() + 5 -- giữ hội thoại mở trong lúc NPC kể (log 06:42: bị tự đóng giữa chừng)
+                            local tnow = dialogueText():lower()
+                            heard = heard .. " " .. tnow
+                            if tnow:find("lấy") or tnow:find("get") or not dcActive() then
+                                break
+                            end
+                            if P then
+                                P({}, nil, "PageButton")
+                            end
+                            task.wait(1)
+                        end
+                        local said = dialogueText()
+                        if #said > 0 then
+                            rlog("  Temple Intel: NPC nói: " .. said:sub(1, 300))
+                        end
+                        -- video 0:42: bấm "Tin đồn" thì NPC kể chuyện "Ngôi đền cổ, hả? ... để lại một di vật" = đã nhận việc đền cổ
+                        if heard:find("đền") or heard:find("temple") or heard:find("di vật") or heard:find("relic") then
+                            c.accepted = true
+                            rlog("  Temple Intel: NPC đã kể chuyện đền cổ qua Tin đồn -> coi như đã nhận việc, bay tới đền phá tường")
+                            pcall(function()
+                                require(RS.DialogueController).close()
+                            end)
+                            return true
+                        end
+                    elseif (txtAll:find("tinđồn") or txtAll:find("rumor") or txtAll:find("biệt")) and not txtAll:find("old") and not txtAll:find("đền")
+                        and not txtAll:find("get") and not txtAll:find("lấy") then
+                        rlog("  Temple Intel: Sky Quest Giver 2 chưa có lựa chọn 'The old temple' -> chưa tới lượt, làm việc khác")
+                        mustWait[name] = true
+                        getgenv().KairoSkipReason = "Sky Quest Giver 2 chưa giao việc đền cổ (chưa tới lượt)"
+                        skipNow = true
+                        pcall(function()
+                            require(RS.DialogueController).close()
+                        end)
+                        return false
+                    end
+                    local picked = P and P({ "old", "temple", "i'll get", "illget", "get it", "đền", "ngôi", "tôisẽlấy", "tôi sẽ lấy", "lấynó", "tôisẽ" }, { "leave", "bye", "never", "dangerous", "die", "walk away", "biệt", "linh", "lính", "thần", "sounds like", "tin đồn", "bỏ qua" })
+                    if picked then
+                        rlog("  Temple Intel: chọn " .. tostring(picked))
+                        local pl = tostring(picked):lower()
+                        if pl:find("get") or pl:find("lấy") or pl:find("tôi sẽ") or pl:find("tôisẽ") then
+                            c.accepted = true
+                            rlog("  Temple Intel: đã nhận việc từ Sky Quest Giver 2 -> đi phá tường vào đền")
+                            task.wait(2)
+                            break
+                        end
+                    elseif P then
+                        P({}, nil, "PageButton")
+                    end
+                end
+            elseif c.talkN % 3 == 0 then
+                rlog(("  Temple Intel: chưa mở được hội thoại Sky Quest Giver 2 (lần %d)"):format(c.talkN))
+            end
+            if not c.accepted and c.talkN >= 8 then
+                getgenv().KairoSkipReason = "không mở được hội thoại Sky Quest Giver 2 để nhận việc"
+                skipNow = true
+                return false
+            end
+            return true
+        end
+        -- 2) phá bức tường giòn
+        local wall = workspace:FindFirstChild("Map")
+        for _, n in ipairs({ "SkyArea2", "SkyTemple", "Tree" }) do
+            wall = wall and wall:FindFirstChild(n)
+        end
+        -- đánh tường mãi không vỡ: game báo "Hãy phá vỡ những đám mây trước tiên!" -> phá mây đen quanh đền rồi đánh tường lại
+        if c.cloudUntil and os.clock() < c.cloudUntil then
+            c.note = vi() and "phá mây đen quanh đền trước" or "breaking the dark clouds first"
+            local f = getgenv().KairoDarkCloudUnlock
+            local ok, busy = false, false
+            if f then
+                ok, busy = pcall(f)
+            end
+            if ok and busy then
+                return true
+            end
+            if os.clock() - (c.cloudStart or 0) > 8 then
+                rlog("  Temple Intel: hết mây đen để phá -> đánh tường lại")
+                c.cloudUntil = nil
+            end
+            task.wait(0.5)
+            return true
+        end
+        if wall and (c.wallHits or 0) >= 15 and (c.cloudTries or 0) < 3 then
+            c.cloudTries = (c.cloudTries or 0) + 1
+            c.wallHits = 0
+            c.cloudStart = os.clock()
+            c.cloudUntil = os.clock() + 90
+            rlog(("  Temple Intel: đánh tường 15 lần không vỡ (game báo phải phá mây trước) -> phá mây đen quanh đền (lần %d/3)"):format(c.cloudTries))
+            return true
+        end
+        if wall then
+            c.note = vi() and "phá tường giòn vào đền" or "breaking the brittle wall"
+            c.wallHits = (c.wallHits or 0) + 1
+            if c.wallHits == 1 or c.wallHits % 10 == 0 then
+                rlog(("  Temple Intel: đánh tường %s lần %d"):format(wall:GetFullName(), c.wallHits))
+            end
+            hitThing(wall, 4)
+            return true
+        end
+        c.note = vi() and "chờ đền mở" or "waiting for the temple"
+        if not c.loggedNoWall then
+            c.loggedNoWall = true
+            rlog("  Temple Intel: không thấy tường giòn (đã vỡ?) và chưa có Reveal - chờ")
+        end
+        return false
+    end
+
+    -- ===== Magma Ore Extraction (Magma Village): bí mật không có mã ở máy người chơi -> thử đào/đánh quặng, bấm nút quanh làng
+    -- nghe dòng chữ ĐỎ hệ thống trong khung chat ("A loud drilling shakes Magma Village"...) = sự kiện bắt đầu
+    -- ghi log mọi tin hệ thống để biết thêm các sự kiện khác
+    local RUMOR_ISL = {}
+    local function onSysChat(txt)
+        if type(txt) ~= "string" or #txt == 0 then
+            return
+        end
+        local plain = txt:gsub("<[^>]+>", "")
+        local low = plain:lower()
+        if low:find("drilling") or low:find("tiếng khoan") or (low:find("khoan") and low:find("dung nham")) then
+            getgenv().KairoMagmaDrillAt = os.clock()
+            cooldown["Magma Ore Extraction"] = 0
+            mustWait["Magma Ore Extraction"] = nil
+            rlog("[sự kiện chat] " .. plain .. " -> Magma Ore bắt đầu, đi làm ngay")
+        elseif low:find("secret cloud") or (low:find("cloud") and low:find("skyland")) or low:find("đám mây bí ẩn")
+            or (low:find("mây") and (low:find("vùng đất trời") or low:find("bí ẩn"))) then
+            -- video: "A secret cloud has appeared over the Skylands" = mây vàng của The Clown's Jewels xuất hiện
+            getgenv().KairoClownCloudAt = os.clock()
+            cooldown["The Clown's Jewels"] = 0
+            mustWait["The Clown's Jewels"] = nil
+            rlog("[sự kiện chat] " .. plain .. " -> The Clown's Jewels bắt đầu, đi đánh mây vàng")
+        elseif low:find("roar of excitement") or (low:find("colosseum") and (low:find("roar") or low:find("excite"))) then
+            -- video 37:55: chữ đỏ "A roar of excitement echoes from the Colosseum" -> nói chuyện Colosseum Quest Giver -> vào sân bắn bia
+            getgenv().KairoCrowdAt = os.clock()
+            cooldown["Crowd Favorite"] = 0
+            mustWait["Crowd Favorite"] = nil
+            RUMOR_ISL["Colosseum"] = nil -- nói lại với Quest Giver sau khi có chữ đỏ
+            rlog("[sự kiện chat] " .. plain .. " -> Crowd Favorite bắt đầu, đi nói chuyện Colosseum Quest Giver")
+        else
+            -- ghi mọi tin hệ thống để biết thêm bí mật nào báo bằng chữ đỏ
+            rlog("[sự kiện chat] " .. plain)
+        end
+    end
+    if not getgenv().KairoSysChatHooked then
+        getgenv().KairoSysChatHooked = true
+        pcall(function()
+            local TCS = game:GetService("TextChatService")
+            local seenCh = {}
+            local function hookCh(ch)
+                if ch:IsA("TextChannel") and not seenCh[ch] then
+                    seenCh[ch] = true
+                    ch.MessageReceived:Connect(function(m)
+                        if not m.TextSource then
+                            onSysChat(m.Text)
+                        end
+                    end)
+                end
+            end
+            for _, ch in ipairs(TCS:GetDescendants()) do
+                hookCh(ch)
+            end
+            TCS.DescendantAdded:Connect(hookCh)
+        end)
+        pcall(function()
+            local ev = RS:FindFirstChild("DefaultChatSystemChatEvents")
+            local f = ev and ev:FindFirstChild("OnMessageDoneFiltering")
+            if f then
+                f.OnClientEvent:Connect(function(d)
+                    if type(d) == "table" and (d.FromSpeaker == nil or d.MessageType == "System") then
+                        onSysChat(d.Message)
+                    end
+                end)
+            end
+        end)
+    end
+
+    function STEP.oreStep(c)
+        local name = "Magma Ore Extraction"
+        sendInit(c, name)
+        local center = ISL["Magma Village"]
+        -- chỉ làm khi đã thấy thông báo đỏ "A loud drilling shakes Magma Village" (trong 15 phút gần đây)
+        local drillAt = getgenv().KairoMagmaDrillAt
+        local lr = (getgenv().KairoLastRumor or {})["Magma Village"]
+        local lrt = lr and os.clock() - lr.t < 600 and lr.text:lower() or ""
+        local rumorOn = lrt:find("drill") or lrt:find("prospector") or lrt:find("mining") or lrt:find("rumble")
+        if (not drillAt or os.clock() - drillAt > 900) and not rumorOn then
+            -- giống Crowd Favorite: phải Ở LẠI đảo một lúc thì chữ đỏ mới hiện ("Hòn đảo trở nên yên tĩnh" = hết lượt khoan)
+            -- -> đứng giữa làng chờ tối đa 10 phút, cứ 60 giây hỏi lại The Mayor
+            c.hangSince = c.hangSince or os.clock()
+            local waited = os.clock() - c.hangSince
+            if not c.loggedHang then
+                c.loggedHang = true
+                rlog("  Magma Ore: chưa có chữ đỏ 'A loud drilling shakes Magma Village' -> đứng ở Làng Dung Nham chờ, tối đa 10 phút")
+            end
+            if waited > 600 then
+                rlog("  Magma Ore: chờ 10 phút vẫn chưa có chữ đỏ -> làm việc khác, có chữ đỏ Kairo tự quay lại")
+                mustWait[name] = true
+                getgenv().KairoSkipReason = "chờ 10 phút chưa có chữ đỏ 'A loud drilling shakes Magma Village'"
+                skipNow = true
+                return false
+            end
+            if center then
+                flyTo(center + Vector3.new(0, 5, 0), 30)
+            end
+            if os.clock() - (c.reAskAt or c.hangSince) > 60 then
+                c.reAskAt = os.clock()
+                local hr = getgenv().KairoHearRumor
+                if hr then
+                    hr("Magma Village")
+                end
+            end
+            c.note = (vi() and "đứng ở Làng Dung Nham chờ chữ đỏ (%d/10 phút)" or "waiting at Magma Village for the red message (%d/10 min)"):format(math.floor(waited / 60))
+            task.wait(2)
+            return true
+        end
+        if not c.loggedGo then
+            c.loggedGo = true
+            rlog("  Magma Ore: có tín hiệu (chữ đỏ hoặc tin đồn) -> vào hang núi lửa")
+        end
+        -- theo video: trong hang núi lửa (Volcano Cave) có bọn Prospector + "Magma Drill" (có thanh máu) -> hạ hết, phá máy khoan
+        local en = workspace:FindFirstChild("Enemies")
+        local drill, prosp
+        for _, m in ipairs(en and en:GetChildren() or {}) do
+            local nm = m.Name:lower()
+            if IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart") then
+                if nm:find("drill") then
+                    drill = m
+                elseif nm:find("prospector") or nm:find("miner") then
+                    prosp = prosp or m
+                end
+            end
+        end
+        -- video 26:02-26:42: đi qua đường ray tới MAGMA DRILL (có thanh máu) -> phá nó là chính; Evil Prospector chỉ đánh khi chặn đường.
+        -- Phá xong: "The drill is down! Claim your reward from the quest giver" -> đi thang máy lên -> nói chuyện The Mayor
+        if drill then
+            c.drillSeen = true
+            if c.loggedMob ~= drill then
+                c.loggedMob = drill
+                rlog("  Magma Ore: đánh MAGMA DRILL ở " .. tostring(drill.HumanoidRootPart.Position))
+            end
+            c.note = vi() and "phá Magma Drill" or "destroying the Magma Drill"
+            killMob(drill, 60)
+            if not IsMobAlive(drill) then
+                c.drillDown = true
+                rlog("  Magma Ore: đã phá Magma Drill -> lên thang máy về nói chuyện The Mayor")
+            end
+            return true
+        end
+        if c.drillSeen and not c.drillDown then
+            c.drillDown = true
+            rlog("  Magma Ore: Magma Drill đã mất -> coi như đã phá, về The Mayor")
+        end
+        if c.drillDown then
+            local rr0 = hrp()
+            -- còn ở dưới mỏ: về chỗ thang máy lúc xuống, đứng chờ thang đưa lên
+            if rr0 and c.mineArrive and (rr0.Position - center).Magnitude > 3000 then
+                c.note = vi() and "về thang máy để lên" or "riding the elevator up"
+                flyTo(c.mineArrive + Vector3.new(0, 3, 0), 20)
+                c.upWait = (c.upWait or 0) + 1
+                if c.upWait > 25 then
+                    -- thang không chạy: bay thẳng về làng
+                    flyTo(center + Vector3.new(0, 30, 0), 60)
+                end
+                task.wait(1)
+                return true
+            end
+            c.note = vi() and "về nhận thưởng ở The Mayor" or "claiming reward from The Mayor"
+            local _, mpos = findNpc("The Mayor")
+            if mpos then
+                flyTo(mpos + Vector3.new(0, 2, 3), 40)
+            end
+            if os.clock() - (c.mayorAt or 0) > 10 then
+                c.mayorAt = os.clock()
+                c.mayorN = (c.mayorN or 0) + 1
+                local openD = getgenv().KairoOpenNpcDialogue
+                getgenv().KairoHoldDialogue = os.clock() + 20
+                if openD and openD(c, "The Mayor") then
+                    local P = getgenv().KairoPressDialogueOption
+                    for _ = 1, 8 do
+                        task.wait(0.7)
+                        getgenv().KairoHoldDialogue = os.clock() + 4
+                        local DT = getgenv().KairoDialogueText
+                        local said = DT and DT() or ""
+                        if #said > 0 and said ~= c.lastSaid then
+                            c.lastSaid = said
+                            rlog("  Magma Ore: The Mayor nói: " .. said:sub(1, 200))
+                        end
+                        if P and not P({ "drill", "khoan", "magma", "ore", "quặng" }, { "bỏ qua", "bỏqua", "rumor", "tin đồn" }) then
+                            P({}, nil, "PageButton")
+                        end
+                    end
+                end
+                if c.mayorN >= 4 then
+                    getgenv().KairoSkipReason = "đã phá máy khoan nhưng The Mayor chưa trả thưởng (xem log)"
+                    skipNow = true
+                    return false
+                end
+            end
+            return true
+        end
+        if prosp then
+            local t = prosp
+            if c.loggedMob ~= t.Name then
+                c.loggedMob = t.Name
+                rlog("  Magma Ore: đánh " .. t.Name .. " ở " .. tostring(t.HumanoidRootPart.Position))
+            end
+            c.note = (vi() and "hạ " or "fighting ") .. t.Name
+            killMob(t, 30)
+            return true
+        end
+        for _, x in ipairs(CS:GetTagged("M1HitRegistry")) do
+            if x:IsDescendantOf(workspace) and x.Name:lower():find("drill") then
+                c.note = vi() and "phá máy khoan" or "breaking the drill"
+                if not c.loggedDrill then
+                    c.loggedDrill = true
+                    rlog("  Magma Ore: phá " .. x:GetFullName())
+                end
+                hitThing(x, 4)
+                return true
+            end
+        end
+        -- đã được thang máy đưa xuống MỎ (log 13:05: tới (-60966,6842,9060), hạ 1 Evil Prospector rồi lại bỏ đi thử cửa hang
+        -- trên mặt đất). Ở dưới mỏ thì ở lại: dò nút / vật đánh được / quái quanh mình, chờ đợt quái tiếp theo tối đa 3 phút
+        local rr = hrp()
+        if c.loggedDown and rr and (rr.Position - center).Magnitude > 3000 then
+            c.mineSince = c.mineSince or os.clock()
+            c.mineArrive = c.mineArrive or rr.Position
+            -- chưa thấy máy khoan: liệt kê quái quanh mỏ (vị trí) để biết đường đi tới Magma Drill
+            if not c.loggedMineMobs then
+                c.loggedMineMobs = true
+                local l = {}
+                for _, m in ipairs(en and en:GetChildren() or {}) do
+                    local h = m:FindFirstChild("HumanoidRootPart")
+                    if h and (h.Position - rr.Position).Magnitude < 2000 and #l < 12 then
+                        l[#l + 1] = ("%s(%d,%d,%d)"):format(m.Name, h.Position.X, h.Position.Y, h.Position.Z)
+                    end
+                end
+                rlog("  Magma Ore: quái trong mỏ: " .. (#l > 0 and table.concat(l, " | ") or "không có"))
+            end
+            if not c.mineScanAt or os.clock() - c.mineScanAt > 15 then
+                c.mineScanAt = os.clock()
+                c.surroundLogged = nil
+                logSurroundings(c, "Magma Ore (dưới mỏ)", rr.Position, 600)
+                local pp = promptContains({ "" }, rr.Position, 600, { "buy", "mua", "sell", "bán", "shop" })
+                if pp then
+                    rlog(("  Magma Ore: dưới mỏ bấm nút '%s / %s'"):format(pp.ActionText, pp.ObjectText))
+                end
+                local hx = findHittable and findHittable(rr.Position, 600)
+                if hx then
+                    rlog("  Magma Ore: dưới mỏ đánh " .. hx:GetFullName())
+                    hitThing(hx, 4)
+                end
+            end
+            if os.clock() - c.mineSince > 180 then
+                rlog("  Magma Ore: ở dưới mỏ 3 phút không còn việc -> thoát")
+                getgenv().KairoSkipReason = "dưới mỏ hết quái/máy khoan (xem log)"
+                skipNow = true
+                return false
+            end
+            c.note = (vi() and "ở dưới mỏ chờ đợt quái tiếp (%d/180 giây)" or "in the mine (%d/180s)"):format(os.clock() - c.mineSince)
+            task.wait(1)
+            return true
+        end
+        -- chưa thấy Prospector/máy khoan: phải vào HANG NÚI LỬA (<Volcano Cave>) - lối vào là khe nứt/cửa trên sườn núi lửa.
+        -- tìm vật có tên cave/mine/tunnel/entrance quanh núi lửa: chạm vào / bấm nút của nó; ghi log 1 lần để biết đúng tên
+        if os.clock() - (c.caveScan or 0) > 20 then
+            c.caveScan = os.clock()
+            local cands = {}
+            for _, d in ipairs(workspace:GetDescendants()) do
+                local nm = d.Name:lower()
+                if (nm:find("cave") or nm:find("mine") or nm:find("tunnel") or nm:find("entrance") or nm:find("prospect") or nm:find("drill"))
+                    and (d:IsA("BasePart") or d:IsA("Model") or d:IsA("ProximityPrompt")) then
+                    local px = posOf(d)
+                    if px and (px - center).Magnitude < 2500 then
+                        cands[#cands + 1] = d
+                    end
+                end
+            end
+            if not c.caveLogged then
+                c.caveLogged = true
+                local l = {}
+                for i = 1, math.min(#cands, 15) do
+                    l[#l + 1] = cands[i]:GetFullName() .. "@" .. math.floor((posOf(cands[i]) - center).Magnitude)
+                end
+                rlog("  Magma Ore: vật liên quan hang núi lửa: " .. (#l > 0 and table.concat(l, " | ") or "không có"))
+            end
+            c.caves = cands
+        end
+        -- game báo "Now's not the time to investigate... wait till those prospectors are working": chưa tới giờ -> bỏ qua, thử lại sau
+        do
+            local hit = false
+            pcall(function()
+                local buf = {}
+                for _, g in ipairs(LP.PlayerGui:GetDescendants()) do
+                    if g:IsA("TextLabel") and g.Visible and #g.Text > 0 then
+                        local t = g.Text:lower()
+                        if t:find("not the time") or t:find("prospectors are working") then
+                            hit = true
+                            return
+                        end
+                        if #g.Text <= 3 then
+                            buf[#buf + 1] = g.Text
+                        end
+                    end
+                end
+                local j = table.concat(buf):lower():gsub("[^%a]", "")
+                hit = j:find("notthetime") ~= nil or j:find("prospectorsareworking") ~= nil
+            end)
+            if hit then
+                rlog("  Magma Ore: game báo chưa tới giờ (bọn Prospector chưa làm việc) -> làm việc khác, thử lại sau")
+                mustWait[name] = true
+                getgenv().KairoSkipReason = "chưa tới giờ Prospector làm việc (bí mật phải chờ)"
+                skipNow = true
+                return false
+            end
+        end
+        -- vào phòng thang máy rồi: phải ĐỨNG GIỮA sàn lưới (thang máy) mới hiện hội thoại / đi xuống hầm
+        do
+            local r = hrp()
+            if r and c.caveTried and os.clock() - (c.liftAt or 0) > 6 then
+                local best, bs
+                local magMap = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Magma")
+                for _, pt in ipairs(workspace:GetPartBoundsInRadius(r.Position, 60)) do
+                    -- chỉ sàn thuộc bản đồ Magma (lần trước chọn nhầm sàn ở Pháo đài Hải quân khi đang đi săn boss)
+                    if pt:IsA("BasePart") and pt.Size.X > 12 and pt.Size.Z > 12 and pt.Size.Y < 4
+                        and not pt:IsDescendantOf(LP.Character) and magMap and pt:IsDescendantOf(magMap) then
+                        local nm = pt:GetFullName():lower()
+                        local score = (nm:find("elev") or nm:find("lift") or nm:find("grate") or nm:find("platform") or nm:find("cage")) and 0 or 1
+                        if not bs or score < bs then
+                            best, bs = pt, score
+                        end
+                    end
+                end
+                if best then
+                    c.liftAt = os.clock()
+                    c.liftFirst = c.liftFirst or os.clock()
+                    if c.liftLogged ~= best then
+                        c.liftLogged = best
+                        rlog("  Magma Ore: đứng giữa sàn thang máy " .. best:GetFullName())
+                    end
+                    r.CFrame = CFrame.new(best.Position + Vector3.new(0, best.Size.Y / 2 + 3, 0))
+                    pcall(function()
+                        LP.Character.Humanoid:Move(Vector3.zero)
+                    end)
+                    task.wait(3)
+                    return true
+                end
+            end
+        end
+        -- đã lên thang máy: ĐỨNG YÊN giữa sàn tối đa 90 giây chờ hội thoại / thang đi xuống
+        -- (log đêm qua: đứng 3 giây rồi bỏ đi thử cửa hang khác nên không xuống được)
+        if c.liftFirst and os.clock() - c.liftFirst < 90 and c.liftLogged and c.liftLogged.Parent then
+            local r = hrp()
+            local lp = c.liftLogged
+            if r and (r.Position - lp.Position).Magnitude > 8 and (r.Position - lp.Position).Magnitude < 80 then
+                r.CFrame = CFrame.new(lp.Position + Vector3.new(0, lp.Size.Y / 2 + 3, 0))
+            elseif r and (r.Position - lp.Position).Magnitude >= 80 then
+                -- thang đã đưa xuống hầm (xa sàn ban đầu): bỏ trạng thái chờ thang
+                if not c.loggedDown then
+                    c.loggedDown = true
+                    rlog(("  Magma Ore: đã rời thang máy, đang ở (%d,%d,%d)"):format(r.Position.X, r.Position.Y, r.Position.Z))
+                    c.mineArrive = r.Position
+                end
+                c.liftFirst = os.clock() - 999
+            end
+            c.note = (vi() and "đứng giữa thang máy chờ (%d/90 giây)" or "standing on the elevator (%d/90s)"):format(os.clock() - c.liftFirst)
+            task.wait(1)
+            return true
+        end
+        for _, d in ipairs(c.caves or {}) do
+            if d.Parent and (c.caveTried or {})[d] == nil then
+                c.caveTried = c.caveTried or {}
+                c.caveTried[d] = true
+                local px = posOf(d)
+                rlog("  Magma Ore: thử vào hang qua " .. d:GetFullName())
+                flyTo(px + Vector3.new(0, 3, 0), 30)
+                local r = hrp()
+                if d:IsA("ProximityPrompt") then
+                    firePrompt(d)
+                else
+                    local parts = d:IsA("BasePart") and { d } or d:GetDescendants()
+                    for _, pt in ipairs(parts) do
+                        if pt:IsA("BasePart") and pt:FindFirstChildWhichIsA("TouchTransmitter") and r then
+                            pcall(firetouchinterest, r, pt, 0)
+                            task.wait(0.1)
+                            pcall(firetouchinterest, r, pt, 1)
+                        end
+                    end
+                    for _, pp in ipairs(d:GetDescendants()) do
+                        if pp:IsA("ProximityPrompt") then
+                            firePrompt(pp)
+                        end
+                    end
+                end
+                task.wait(2)
+                return true
+            end
+        end
+        logSurroundings(c, "Magma Ore", center, 900)
+        if promptContains({ "ore", "quặng", "mine", "đào", "extract", "khai thác", "rock", "đá", "pickaxe", "cuốc" }, center, 900) then
+            c.note = vi() and "bấm nút đào quặng" or "using ore prompt"
+            task.wait(2)
+            return true
+        end
+        local x = nearestTagged(center, 900, function(o)
+            if o:FindFirstAncestor("SlimeGeyser") then
+                return false -- mạch phun của Evil Slimes, không phải quặng
+            end
+            local n = o.Name:lower()
+            return n:find("ore") or n:find("rock") or n:find("crystal") or n:find("vein") or n:find("magma")
+        end)
+        if x then
+            c.note = (vi() and "đánh quặng: " or "mining: ") .. x.Name
+            c.oreHits = (c.oreHits or 0) + 1
+            if c.oreHits == 1 or c.oreHits % 10 == 0 then
+                rlog("  Magma Ore: đánh " .. x:GetFullName())
+            end
+            hitThing(x, 3)
+            return true
+        end
+        if killMyEnemies(center, 900) then
+            return true
+        end
+        c.note = vi() and "chưa thấy quặng (chờ)" or "no ore yet"
+        return false
+    end
+
+    local HANDLERS = {
+        xmarks = nil,
+        monkey = STEP.monkeyStep,
+        zipline = STEP.ziplineStep,
+        kings = STEP.kingsStep,
+        flag = STEP.flagStep,
+        tablet = STEP.tabletStep,
+        ice = STEP.iceStep,
+        bubble = STEP.bubbleStep,
+        statues = STEP.statuesStep,
+        windmill = STEP.windmillStep,
+        pipe = STEP.pipeStep,
+        early = STEP.earlyStep,
+        sewer = STEP.sewerStep,
+        lookout = STEP.lookoutStep,
+        ore = STEP.oreStep,
+        megalo = STEP.megaloStep,
+        alcatraz = STEP.alcatrazStep,
+        prickly = STEP.pricklyStep,
+        hasan = STEP.hasanStep,
+        fishman = STEP.fishmanStep,
+        temple = STEP.templeStep,
+        guest = STEP.guestStep,
+        electric = STEP.electricStep,
+        tavern = STEP.tavernStep,
+        chef = STEP.chefStep,
+        clown = STEP.clownStep,
+        slime = STEP.slimeStep,
+        crowd = STEP.crowdStep,
+        snowman = STEP.snowmanStep,
+        battle = STEP.battleStep,
+    }
+    -- chọn bí mật kế tiếp
+    -- nhóm 1: làm nhanh, không cần chờ (vài chục giây - 2 phút)
+    local QUICK = {}
+    for _, n in ipairs({ "Fountain Pipe Repair", "Fishman Karate", "Archaeologist's Tablet", "Breaking the Ice",
+        "Windmill Maintenance", "Beyond the Bubble", "Lookout", "Early Access", "Fortress Flagpole",
+        "Escape from Alcatraz", "Electric Fighting Teacher" }) do
+        QUICK[n] = true
+    end
+    local LAST_QUEUE
+    local function tierOf(name, cfg)
+        if name == "Rescue Hasan" then
+            return 2 -- người chơi: xem cảnh xong lên cầu thang là có xương, không phải chờ
+        end
+        if name == "Lookout" and (getgenv().KairoLookoutReadyAt or 0) > os.time() then
+            return 3 -- Captain bắt chờ nhiều giờ giữa các lần hỏi
+        end
+        if cfg.patient or cfg.slow or mustWait[name] then
+            return 3 -- phải chờ sự kiện (xương rồng nở, khỉ, NPC xuất hiện...)
+        end
+        if cfg.quick or QUICK[name] then
+            return 1
+        end
+        return 2 -- lâu hơn nhưng làm được ngay (đào kho báu, cống ngầm, quặng, đấu trường...)
+    end
+    local function pickNext()
+        local p = getProg(true)
+        if not p then
+            return nil
+        end
+        local todo = {}
+        for addr, done in pairs(p) do
+            local _, isl, name = parseAddr(addr)
+            if name and not done then
+                local cfg = SECRETS[name] or { island = isl }
+                local blocked = false
+                if name == "Electric Fighting Teacher" and getgenv().KairoElectricNeedMoney == nil then
+                    pcall(function()
+                        -- tên file mới: bản này thử nộp không cần học một lần trước khi chặn theo tiền
+                        if isfile("Kairo Hub/electric_needmoney2.txt") then
+                            getgenv().KairoElectricNeedMoney = true
+                        end
+                    end)
+                end
+                if name == "Electric Fighting Teacher" and getgenv().KairoElectricNeedMoney then
+                    -- đã biết là thiếu tiền học Electro: chỉ làm lại khi đủ 500.000 Beli (nhớ cả khi chạy lại script)
+                    local beli = 0
+                    pcall(function()
+                        beli = LP.Data.Beli.Value
+                    end)
+                    blocked = beli < 500000
+                end
+                if not blocked and cfg.handler and not cfg.manual and not cfg.boss and (cooldown[name] or 0) < os.clock() then
+                    todo[#todo + 1] = { name = name, island = cfg.forceIsland or isl or cfg.island, cfg = cfg }
+                end
+            end
+        end
+        -- xếp hàng: 1) nhanh, làm ngay  2) lâu hơn nhưng không phải chờ  3) phải chờ sự kiện/ngẫu nhiên
+        -- cùng nhóm: ưu tiên bí mật ở đảo đang đứng (khỏi bay), rồi theo thứ tự đảo
+        local me = hrp()
+        local hereIsl
+        if me then
+            local best = 900
+            for k, v in pairs(ISL) do
+                local d = (me.Position - v).Magnitude
+                if d < best then
+                    best, hereIsl = d, k
+                end
+            end
+        end
+        for _, t in ipairs(todo) do
+            t.tier = tierOf(t.name, t.cfg)
+        end
+        table.sort(todo, function(a, b)
+            if a.tier ~= b.tier then
+                return a.tier < b.tier
+            end
+            local ha, hb = a.island == hereIsl, b.island == hereIsl
+            if ha ~= hb then
+                return ha
+            end
+            local ia = table.find(ORDER, a.island) or 99
+            local ib = table.find(ORDER, b.island) or 99
+            if ia ~= ib then
+                return ia < ib
+            end
+            return a.name < b.name
+        end)
+        if todo[1] then
+            local q = {}
+            for i = 1, math.min(#todo, 6) do
+                q[#q + 1] = ("%s(nhóm %d)"):format(todo[i].name, todo[i].tier)
+            end
+            local sig = table.concat(q, ", ")
+            if sig ~= LAST_QUEUE then
+                LAST_QUEUE = sig
+                pcall(rlog, "[thứ tự] " .. sig .. (#todo > 6 and (" ... +" .. (#todo - 6)) or ""))
+            end
+        end
+        return todo[1]
+    end
+    local function isDone(name)
+        local p = getProg(true)
+        if not p then
+            return false
+        end
+        for addr, done in pairs(p) do
+            local _, _, n = parseAddr(addr)
+            if n == name then
+                return done == true
+            end
+        end
+        return false
+    end
+
+    -- như video hướng dẫn: trước khi làm bí mật của đảo, nói với NPC nhiệm vụ của đảo để nghe "tin đồn" (Rumor)
+    -- (với boss, nghe tin đồn mới đánh được; có thể bí mật thường như Rescue Hasan cũng cần) - mỗi đảo 1 lần / phiên
+    local function hearIslandRumor(island, center, out)
+        if RUMOR_ISL[island] or not center then
+            return
+        end
+        RUMOR_ISL[island] = true
+        pcall(function()
+            local G = require(RS.GuideModule)
+            local bestE, bd
+            for _, e in pairs(G.Data.NPCList) do
+                if type(e) == "table" and typeof(e.Position) == "Vector3" and e.InternalQuestName then
+                    local d = (e.Position - center).Magnitude
+                    if not bd or d < bd then
+                        bestE, bd = e, d
+                    end
+                end
+            end
+            if not bestE or bd > 1500 then
+                if out then
+                    rlog(("  không có NPC nhiệm vụ trong 1500 stud quanh (%d,%d,%d) (gần nhất: %s cách %s)"):format(
+                        center.X, center.Y, center.Z, bestE and tostring(bestE.NPCName) or "?", bd and math.floor(bd) or "?"))
+                end
+                return
+            end
+            if out then
+                out.npc, out.pos = bestE.NPCName, bestE.Position
+            end
+            local t0 = os.clock()
+            while os.clock() - t0 < 30 and Settings[T_FULL] do
+                local r = hrp()
+                if r and (r.Position - bestE.Position).Magnitude < 15 then
+                    break
+                end
+                toTarget(CFrame.new(bestE.Position + Vector3.new(0, 3, 4)))
+                task.wait(0.2)
+            end
+            local res = KairoNetInvoke("RF/BonusMomentsGuide", "InteractQuestGiver", bestE.InternalQuestName)
+            local rum = type(res) == "table" and res.RumorDialogue
+            getgenv().KairoLastRumor = getgenv().KairoLastRumor or {}
+            getgenv().KairoLastRumor[island] = { t = os.clock(), text = type(rum) == "table" and table.concat(rum, " ") or "" }
+            rlog(("  nghe tin đồn ở %s (%s): %s"):format(tostring(bestE.NPCName), bestE.InternalQuestName,
+                type(rum) == "table" and table.concat(rum, " / ") or "không có tin đồn"))
+            task.wait(1)
+            pcall(function()
+                require(RS.DialogueController).close()
+            end)
+        end)
+    end
+
+    getgenv().KairoHearRumor = function(island)
+        RUMOR_ISL[island] = nil
+        hearIslandRumor(island, ISL[island])
+    end
+    -- nghe tin đồn ở NPC nhiệm vụ gần một vị trí bất kỳ (vd chuông vàng Skylands trên) -> trả tên + vị trí NPC
+    getgenv().KairoHearRumorAt = function(key, pos)
+        RUMOR_ISL[key] = nil
+        local out = {}
+        hearIslandRumor(key, pos, out)
+        return out.npc, out.pos
+    end
+
+    local function runSecret(s)
+        local center = ISL[s.island]
+        if not center then
+            cooldown[s.name] = os.clock() + 3600
+            return
+        end
+        -- người chơi: MỌI bí mật đều phải nói chuyện với NPC trước -> lần nào bắt đầu bí mật cũng nói với NPC nhiệm vụ của đảo
+        -- (trừ khi vừa nói ở đảo đó trong 90 giây qua, tránh nói đi nói lại khi làm 2 bí mật liền nhau cùng đảo)
+        local lastR = getgenv().KairoLastRumor and getgenv().KairoLastRumor[s.island]
+        if not (lastR and os.clock() - lastR.t < 90) then
+            RUMOR_ISL[s.island] = nil
+        end
+        hearIslandRumor(s.island, center)
+        CUR = { name = s.name, island = s.island, started = os.clock(), note = "" }
+        getgenv().KairoCurSecretName = s.name
+        local deadline = os.clock() + (s.cfg.timeout or 300)
+        rlog(("=== BẮT ĐẦU: %s (%s)"):format(s.name, s.island))
+        skipNow = false
+        getgenv().KairoSkipReason = nil
+        local arrived = os.clock()
+        -- 1. bay tới đảo
+        while Settings[T_FULL] and not skipNow and os.clock() < deadline do
+            local r = hrp()
+            if r and (r.Position - center).Magnitude < 60 then
+                break
+            end
+            CUR.note = vi() and "đang bay tới đảo" or "flying to island"
+            toTarget(CFrame.new(center + Vector3.new(0, 5, 0)))
+            task.wait(0.1)
+        end
+        arrived = os.clock()
+        local regular = regularNames(center)
+        local lm = loadedMoment(s.name)
+        rlog(("  tới đảo sau %ds; game đã nạp bí mật=%s, đang diễn ra=%s"):format(
+            math.floor(arrived - CUR.started),
+            tostring(lm ~= nil),
+            tostring(lm and lm.Active)
+        ))
+        local lastCheck, wIdx, lastAct = 0, 1, os.clock()
+        while Settings[T_FULL] and not skipNow and os.clock() < deadline do
+            if (getgenv().KairoSecretsHunting or os.clock() < (getgenv().KairoHuntUntil or 0)) then
+                CUR.note = vi() and "tạm dừng: đang săn boss Awakened" or "paused: hunting Awakened boss"
+                if not CUR.pauseLogged then
+                    CUR.pauseLogged = os.clock()
+                    rlog(("  (tạm dừng %s vì đang săn boss: %s)"):format(s.name, tostring(getgenv().KairoHuntWhy or "?")))
+                end
+                task.wait(1)
+                -- người dùng: bị cắt ngang thì đánh boss xong phải quay lại làm tiếp -> thời gian săn boss không trừ vào giờ của bí mật
+                deadline += 1
+                lastAct = os.clock()
+            else
+                if CUR.pauseLogged then
+                    local paused = os.clock() - CUR.pauseLogged
+                    if paused > 3 then
+                        rlog(("  (săn boss xong sau %ds -> quay lại làm tiếp %s, còn %ds)"):format(math.floor(paused), s.name, math.floor(deadline - os.clock())))
+                        if CUR.custom then
+                            CUR.custom.resumed = (CUR.custom.resumed or 0) + 1 -- bước làm bí mật tự đọc lại trạng thái từ game
+                        end
+                    end
+                end
+                CUR.pauseLogged = nil
+                if os.clock() - lastCheck > 8 and (getgenv().KairoSecretCritical or 0) < os.clock() then
+                    lastCheck = os.clock()
+                    if isDone(s.name) then
+                        rlog("=== XONG: " .. s.name)
+                        if s.name == "Electric Fighting Teacher" then
+                            getgenv().KairoElectricCaught = nil
+                        end
+                        mustWait[s.name] = nil
+                        CUR = nil
+                        saveLog()
+                        return true
+                    end
+                end
+                local acted = false
+                if s.cfg.handler then
+                    CUR.custom = CUR.custom or {}
+                    local fn = s.cfg.handler == "xmarks" and STEP.xmarksStep or HANDLERS[s.cfg.handler]
+                    local okH, res = xpcall(fn, debug.traceback, CUR.custom)
+                    if not okH then
+                        rlog("  lỗi handler: " .. tostring(res))
+                    end
+                    acted = okH and res or false
+                    CUR.note = CUR.custom.note or CUR.note
+                    if acted then
+                        lastAct = os.clock()
+                    else
+                        task.wait(0.5)
+                        -- bí mật đã biết là phải chờ: chỉ chờ 45 giây rồi nhường cho bí mật làm được ngay
+                        if (mustWait[s.name] or not s.cfg.patient) and os.clock() - lastAct > (mustWait[s.name] and 45 or 120) then
+                            break
+                        end
+                    end
+                    continue
+                end
+                -- a) rương / phần thưởng server báo sẵn sàng (Sewer Gangs...)
+                local ev = MEV[s.name]
+                if ev and ev.TreasureReady and os.clock() - ev.TreasureReady.t < 60 then
+                    local cf = ev.TreasureReady.args[1]
+                    if typeof(cf) == "CFrame" then
+                        CUR.note = vi() and "nhặt rương" or "claiming chest"
+                        for _ = 1, 40 do
+                            toTarget(cf + Vector3.new(0, 2, 0))
+                            task.wait(0.1)
+                        end
+                        ev.TreasureReady = nil
+                        acted = true
+                    end
+                end
+                -- b) quái mới / quái của sự kiện
+                if not acted then
+                    local m = findNewEnemy(center, regular)
+                    if m then
+                        CUR.note = (vi() and "đánh " or "fighting ") .. m.Name
+                        rlog("  đánh quái: " .. m.Name)
+                        killMob(m, 60)
+                        acted = true
+                    end
+                end
+                -- c) nút bấm của bí mật
+                if not acted then
+                    local pp = findPrompt(center)
+                    if pp then
+                        promptUsed[pp] = os.clock()
+                        CUR.note = (vi() and "bấm: " or "pressing: ") .. tostring(pp.ActionText) .. " " .. tostring(pp.ObjectText)
+                        firePrompt(pp)
+                        acted = true
+                    end
+                end
+                -- d) vật có thể đánh (cây, cột, đá, dây điện, mục tiêu X...)
+                if not acted then
+                    local x = findHittable(center)
+                    if x then
+                        hitTried[x] = (hitTried[x] or 0) + 1
+                        local wt = nil
+                        if s.cfg.cycleWeapons then
+                            wt = WEAPONS[wIdx]
+                            wIdx = wIdx % #WEAPONS + 1
+                        end
+                        CUR.note = (vi() and "đánh vật: " or "hitting: ") .. x.Name .. (wt and (" (" .. wt .. ")") or "")
+                        rlog("  đánh vật: " .. x:GetFullName() .. (wt and (" bằng " .. wt) or ""))
+                        hitThing(x, 6, wt)
+                        acted = true
+                    end
+                end
+                if acted then
+                    lastAct = os.clock()
+                else
+                    CUR.note = vi() and "chờ sự kiện xuất hiện trên đảo" or "waiting for the event on the island"
+                    local r = hrp()
+                    if r and (r.Position - center).Magnitude > 80 then
+                        toTarget(CFrame.new(center + Vector3.new(0, 5, 0)))
+                    end
+                    task.wait(0.5)
+                    -- không có gì để làm quá 90 giây: sự kiện chưa tới giờ -> làm cái khác trước
+                    if os.clock() - lastAct > 90 then
+                        break
+                    end
+                end
+            end
+        end
+        local why = (not Settings[T_FULL]) and "tắt công tắc"
+            or (skipNow and getgenv().KairoSkipReason) and getgenv().KairoSkipReason
+            or skipNow and "bấm bỏ qua"
+            or (os.clock() >= deadline) and "hết giờ"
+            or "không có việc để làm (sự kiện chưa tới)"
+        if why:find("không có việc") then
+            mustWait[s.name] = true
+        end
+        -- còn bí mật làm được ngay thì để bí mật phải chờ nghỉ lâu hơn (15 phút); hết rồi thì 5 phút quay lại thử
+        local others = false
+        local pp = getProg()
+        for addr, done in pairs(pp or {}) do
+            local _, _, nm = parseAddr(addr)
+            local cf = nm and SECRETS[nm]
+            if nm and not done and nm ~= s.name and cf and cf.handler and not cf.manual and not cf.boss
+                and not mustWait[nm] and not cf.patient and not cf.slow and (cooldown[nm] or 0) < os.clock() then
+                others = true
+            end
+        end
+        local cd = mustWait[s.name] and (others and 900 or 300) or 600
+        if s.name == "Electric Fighting Teacher" and getgenv().KairoElectricNeedMoney then
+            -- chờ đủ 500.000 Beli mới quay lại
+            cd = 3600
+        end
+        if s.name == "Lookout" and getgenv().KairoLookoutReadyAt and getgenv().KairoLookoutReadyAt > os.time() then
+            cd = math.max(600, getgenv().KairoLookoutReadyAt - os.time() + 30)
+        end
+        if s.name == "Rescue Hasan" then
+            -- server hiện không ra đợt quái kể cả khi làm tay: chỉ thử lại mỗi 30 phút cho đỡ tốn thời gian
+            cd = 1800
+        end
+        rlog(("=== CHƯA XONG (tạm bỏ qua %d phút) - lý do: %s - %s"):format(cd // 60, why, s.name))
+        cooldown[s.name] = os.clock() + cd
+        hitTried = {}
+        CUR = nil
+        saveLog()
+        return false
+    end
+
+
+    -- ===== nhận cấp bí mật: nói chuyện với Experienced Captain (Middle Town) =====
+    -- (ghi được bằng Recorder: RF/BonusMomentsGuide "InteractQuestGiver","TravelDressrosa" -> cộng EXP, lên cấp tới mức tối đa mới)
+    HS.CAPTAIN_POS = Vector3.new(-1130, 8, 1717)
+    local lastClaim = -100
+    local claimFails = 0
+    -- game đánh dấu ngôi sao ở NPC phát thưởng (RE/GuideTracker "BonusMomentsReward" -> Target)
+    HS.REWARD_TARGET = nil
+    pcall(function()
+        RS.Modules.Net:WaitForChild("RE/GuideTracker", 10).OnClientEvent:Connect(function(kind, action, data)
+            if kind == "BonusMomentsReward" then
+                if action == "SetDefaultOverride" and type(data) == "table" and typeof(data.Target) == "Vector3" then
+                    HS.REWARD_TARGET = data.Target
+                elseif action == "ClearDefaultOverride" then
+                    HS.REWARD_TARGET = nil
+                end
+            end
+        end)
+    end)
+    -- tên nhiệm vụ của NPC đứng ở vị trí ngôi sao (dùng cho lệnh InteractQuestGiver)
+    questNameAt = function(pos)
+        local best, bd
+        pcall(function()
+            local G = require(RS.GuideModule)
+            for _, e in pairs(G.Data.NPCList) do
+                if type(e) == "table" and typeof(e.Position) == "Vector3" and e.InternalQuestName then
+                    local d = (e.Position - pos).Magnitude
+                    if d < 40 and (not bd or d < bd) then
+                        best, bd = e.InternalQuestName, d
+                    end
+                end
+            end
+            if best then
+                return
+            end
+            -- không khớp toạ độ (vd. Underwater City): tìm NPC thật đứng gần điểm sao rồi tra theo tên
+            local nearName, nd
+            for _, root in ipairs({ workspace:FindFirstChild("NPCs"), RS:FindFirstChild("NPCs") }) do
+                for _, m in ipairs(root and root:GetChildren() or {}) do
+                    local okP, pp = pcall(function()
+                        return m:GetPivot().Position
+                    end)
+                    if okP then
+                        local d = (pp - pos).Magnitude
+                        if d < 90 and (not nd or d < nd) then
+                            nearName, nd = m.Name, d
+                        end
+                    end
+                end
+            end
+            lastNearNpc = nearName
+            if nearName then
+                for _, e in pairs(G.Data.NPCList) do
+                    if type(e) == "table" and e.InternalQuestName and (e.NPCName == nearName) then
+                        best = e.InternalQuestName
+                    end
+                end
+                rlog(("  NPC gần điểm sao: %s -> nhiệm vụ %s"):format(nearName, tostring(best)))
+            else
+                rlog("  không thấy NPC nào gần điểm sao " .. tostring(pos))
+            end
+            if not best and not getgenv().KairoNpcListDumped then
+                getgenv().KairoNpcListDumped = true
+                local lst = {}
+                for _, e in pairs(G.Data.NPCList) do
+                    if type(e) == "table" and e.InternalQuestName then
+                        lst[#lst + 1] = ("%s=%s@%s"):format(tostring(e.NPCName), e.InternalQuestName, tostring(e.Position))
+                    end
+                end
+                rlog("  danh sách NPC nhiệm vụ: " .. table.concat(lst, " | "))
+            end
+        end)
+        return best
+    end
+    local function levelInfo()
+        local ok, lv = pcall(function()
+            return LP.Data.Level.Value
+        end)
+        return ok and lv or nil, LP:GetAttribute("LevelCap")
+    end
+    HS.BAD_STAR = {} -- ngôi sao nhận thử mà không lên cấp/giới hạn -> bỏ qua 30 phút (vd ngôi sao nhiệm vụ Lookout ở Captain)
+    local function needClaim()
+        local lv, cap = levelInfo()
+        if not lv or lv < 2800 then
+            return false
+        end
+        -- cấp đã chạm giới hạn nhưng game vẫn đặt ngôi sao ở một NPC (trừ ngôi sao đã thử nhận mà không được gì)
+        if cap and lv < cap then
+            return true
+        end
+        if HS.REWARD_TARGET then
+            local k = ("%d,%d"):format(HS.REWARD_TARGET.X // 20, HS.REWARD_TARGET.Z // 20)
+            return (HS.BAD_STAR[k] or 0) < os.clock()
+        end
+        return false
+    end
+    local function claimLevels()
+        if os.clock() - lastClaim < 60 then
+            return false
+        end
+        lastClaim = os.clock()
+        local lv0, cap0 = levelInfo()
+        CUR = { name = vi() and "Nhận cấp bí mật" or "Claim secret levels", island = "Middle Town", started = os.clock(), note = "" }
+        rlog(("=== NHẬN CẤP: cấp %s, tối đa %s"):format(tostring(lv0), tostring(LP:GetAttribute("LevelCap"))))
+        -- bay tới NPC có ngôi sao (hoặc Experienced Captain) rồi nói chuyện (giống người chơi bấm vào NPC)
+        local npcPos = HS.CAPTAIN_POS
+        local qname = "TravelDressrosa"
+        if HS.REWARD_TARGET then
+            npcPos = HS.REWARD_TARGET
+            qname = questNameAt(HS.REWARD_TARGET) or qname
+        end
+        if not HS.REWARD_TARGET then pcall(function()
+            for _, root in ipairs({ workspace:FindFirstChild("NPCs"), RS:FindFirstChild("NPCs") }) do
+                local n = root and root:FindFirstChild("Experienced Captain")
+                if n then
+                    npcPos = n:GetPivot().Position
+                    break
+                end
+            end
+        end) end
+        rlog(("  NPC phát thưởng: (%d,%d,%d) nhiệm vụ=%s"):format(npcPos.X, npcPos.Y, npcPos.Z, tostring(qname)))
+        CUR.note = vi() and "bay tới NPC phát thưởng" or "flying to reward NPC"
+        local t0 = os.clock()
+        local switched = HS.REWARD_TARGET ~= nil
+        while os.clock() - t0 < 150 and Settings[T_FULL] do
+            -- game gửi vị trí ngôi sao vài giây một lần khi nhân vật di chuyển -> đổi hướng ngay khi nhận được
+            if not switched and HS.REWARD_TARGET then
+                switched = true
+                npcPos = HS.REWARD_TARGET
+                qname = questNameAt(HS.REWARD_TARGET) or qname
+                rlog(("  đổi sang NPC có ngôi sao: (%d,%d,%d) nhiệm vụ=%s"):format(npcPos.X, npcPos.Y, npcPos.Z, tostring(qname)))
+            end
+            local r = hrp()
+            if r and (r.Position - npcPos).Magnitude < 12 then
+                -- tới Captain mà chưa có ngôi sao: chờ thêm vài giây xem game có báo NPC khác không
+                if not switched and os.clock() - t0 < 25 then
+                    task.wait(0.5)
+                else
+                    break
+                end
+            else
+                toTarget(CFrame.new(npcPos + Vector3.new(0, 3, 5)))
+                task.wait(0.1)
+            end
+        end
+        CUR.note = vi() and "nhận cấp" or "claiming"
+        -- lúc bắt đầu còn ở xa, NPC chưa được game nạp nên tra không ra: tới nơi rồi tra lại một lần nữa
+        if HS.REWARD_TARGET and qname == "TravelDressrosa" and (npcPos - HS.CAPTAIN_POS).Magnitude > 40 then
+            task.wait(1.5)
+            local q2 = questNameAt(npcPos)
+            if q2 then
+                qname = q2
+                rlog("  tới nơi tra lại NPC phát thưởng: nhiệm vụ=" .. tostring(q2))
+            elseif lastNearNpc then
+                rlog("  tới nơi thấy NPC: " .. tostring(lastNearNpc))
+            else
+                -- ghi lại mọi nhân vật / nút tương tác quanh ngôi sao để biết NPC đó là ai
+                local seen = {}
+                for _, d in ipairs(workspace:GetDescendants()) do
+                    if #seen >= 12 then
+                        break
+                    end
+                    if d:IsA("Humanoid") and d.Parent and d.Parent:IsA("Model") and d.Parent ~= LP.Character then
+                        local okP, pp = pcall(function()
+                            return d.Parent:GetPivot().Position
+                        end)
+                        if okP and (pp - npcPos).Magnitude < 60 then
+                            seen[#seen + 1] = "người:" .. d.Parent:GetFullName()
+                        end
+                    elseif d:IsA("ProximityPrompt") and d.Parent and d.Parent:IsA("BasePart") and (d.Parent.Position - npcPos).Magnitude < 60 then
+                        seen[#seen + 1] = ("nút:%s[%s]"):format(d.Parent:GetFullName(), d.ActionText)
+                    end
+                end
+                rlog("  quanh ngôi sao có: " .. (#seen > 0 and table.concat(seen, " | ") or "không có gì"))
+                -- nếu có NPC đứng đó thì thử nói chuyện bằng tên của nó
+                for _, x in ipairs(seen) do
+                    local nm = x:match("^người:.*%.([^%.]+)$")
+                    if nm then
+                        lastNearNpc = nm
+                        break
+                    end
+                end
+            end
+        end
+        -- đứng sát NPC, chờ đảo nạp xong rồi mới nói chuyện; không được thì thử lại tối đa 3 lần
+        -- danh sách tên nhiệm vụ để thử: tên tra được, rồi (nếu là NPC "thầy" không có trong danh sách) các tên đoán theo kiểu "SkyElectroTeacher"
+        local cands = { qname }
+        -- ngôi sao ở Experienced Captain (Middle Town) thì tên đúng chính là TravelDressrosa: giữ nguyên, không đoán
+        local atCaptain = (npcPos - HS.CAPTAIN_POS).Magnitude < 40 or lastNearNpc == "Experienced Captain"
+        if qname == "TravelDressrosa" and HS.REWARD_TARGET and lastNearNpc and not atCaptain then
+            cands = {}
+            local seen = {}
+            local function add(x)
+                if x and not seen[x] then
+                    seen[x] = true
+                    cands[#cands + 1] = x
+                end
+            end
+            local compact = lastNearNpc:gsub("[^%w]", "")
+            local isl = ""
+            pcall(function()
+                isl = (LP:GetAttribute("CurrentLocation") or ""):gsub("[^%w]", "")
+            end)
+            local guesses = {
+                ["Water Kung-fu Teacher"] = { "FishmanKarateTeacher" }, -- đã xác nhận
+                ["Mad Scientist"] = { "SkyElectroTeacher" }, -- đã xác nhận từ bản ghi
+                ["Ice Admiral"] = { "FrozenAbilityTeacher" }, -- thấy trong mã nguồn game
+            }
+            for _, g in ipairs(guesses[lastNearNpc] or {}) do
+                add(g)
+            end
+            if not guesses[lastNearNpc] then
+            add(compact)
+            add(isl .. compact)
+            -- quét tên trong Definitions có chữ Teacher / tên NPC
+            pcall(function()
+                for _, d in ipairs(RS.Definitions:GetDescendants()) do
+                    local nm = d.Name
+                    if nm:find("Teacher") or nm:find(compact, 1, true) then
+                        add(nm)
+                    end
+                end
+            end)
+            end
+            add("TravelDressrosa") -- dự phòng cuối cùng
+            rlog(("  NPC %s không có trong danh sách, thử các tên: %s"):format(lastNearNpc, table.concat(cands, ", ")))
+        end
+        local res
+        local tries = math.max(3, #cands)
+        for attempt = 1, tries do
+            qname = cands[((attempt - 1) % #cands) + 1]
+            for _ = 1, 15 do
+                toTarget(CFrame.new(npcPos + Vector3.new(0, 2, 3), npcPos))
+                task.wait(0.1)
+            end
+            task.wait(1)
+            res = KairoNetInvoke("RF/BonusMomentsGuide", "InteractQuestGiver", qname)
+            local s2 = {}
+            if type(res) == "table" then
+                for k, v in pairs(res) do
+                    s2[#s2 + 1] = tostring(k) .. "=" .. tostring(v)
+                end
+            end
+            rlog(("  nói chuyện lần %d với %s -> %s %s"):format(attempt, tostring(qname), tostring(res), table.concat(s2, ", ")))
+            task.wait(#cands > 1 and 1.5 or 3)
+            if (levelInfo()) ~= lv0 then
+                if #cands > 1 then
+                    rlog("  TÊN ĐÚNG: " .. tostring(qname))
+                end
+                break
+            end
+        end
+        local lv1, cap = levelInfo()
+        -- NPC không nhận lệnh nói chuyện (vd Parlus - tiệm ở Marine Fortress): bấm nút "Interact" như người chơi,
+        -- rồi chọn lựa chọn hội thoại về cấp / phần thưởng
+        if lv1 == lv0 and cap == cap0 then
+            local prompts = {}
+            for _, d in ipairs(workspace:GetDescendants()) do
+                if d:IsA("ProximityPrompt") and d.Enabled and d.Parent then
+                    local okP, pp = pcall(function()
+                        return d.Parent:IsA("BasePart") and d.Parent.Position or d.Parent:GetPivot().Position
+                    end)
+                    if okP and pp and (pp - npcPos).Magnitude < 20 then
+                        prompts[#prompts + 1] = d
+                    end
+                end
+            end
+            for _, pr in ipairs(prompts) do
+                rlog(("  bấm nút %s [%s] ở NPC phát thưởng"):format(pr.Parent:GetFullName(), pr.ActionText))
+                getgenv().KairoHoldDialogue = os.clock() + 8
+                pcall(fireproximityprompt, pr)
+                for _ = 1, 8 do
+                    task.wait(0.7)
+                    local P = getgenv().KairoPressDialogueOption
+                    local picked = P and P({ "secret", "bí mật", "level", "cấp", "reward", "thưởng", "claim", "nhận" }, { "shop", "cửa hàng", "rời", "leave", "bye", "tạm biệt" })
+                    if picked then
+                        rlog("  chọn hội thoại: " .. tostring(picked))
+                    elseif P then
+                        P({}, nil, "PageButton")
+                    end
+                    local l2, c2 = levelInfo()
+                    if l2 ~= lv0 or c2 ~= cap0 then
+                        break
+                    end
+                end
+                lv1, cap = levelInfo()
+                if lv1 ~= lv0 or cap ~= cap0 then
+                    break
+                end
+            end
+            pcall(function()
+                require(RS.DialogueController).close()
+            end)
+        end
+        rlog(("  nhận cấp: %s -> %s (tối đa %s) phản hồi=%s"):format(tostring(lv0), tostring(lv1), tostring(cap), tostring(res)))
+        if lv1 == lv0 and cap == cap0 then
+            if HS.REWARD_TARGET and lv1 and cap and lv1 >= cap then
+                HS.BAD_STAR[("%d,%d"):format(HS.REWARD_TARGET.X // 20, HS.REWARD_TARGET.Z // 20)] = os.clock() + 1800
+                rlog("  ngôi sao này không cho thêm cấp -> bỏ qua 30 phút")
+            end
+            -- không lên cấp (và giới hạn cấp cũng không đổi): thử lại sau 1 phút, quá 3 lần thì để 10 phút sau (làm bí mật khác trước)
+            claimFails = (claimFails or 0) + 1
+            if claimFails >= 3 then
+                claimFails = 0
+                lastClaim = os.clock() + 540
+            end
+        else
+            claimFails = 0
+        end
+        CUR = nil
+        saveLog()
+        return true
+    end
+    -- tự đóng hội thoại của bí mật (lời thoại lính canh, nhân vật tự nói...) để người chơi khỏi phải bấm tay;
+    -- đóng hội thoại vẫn chạy phần "xong hội thoại" của game (vd. gửi CutsceneDone) nên bí mật đi tiếp bình thường
+    task.spawn(function()
+        local DC
+        local openSince
+        local hasanBtnLogged = false
+        local hasanPageAt, hasanPageLogged = 0, false
+        local lastN, lastW = 0, 0
+        while true do
+            task.wait(0.4)
+            -- lưu nhật ký mỗi 10 giây (kể cả lúc đang săn boss, khi luồng làm bí mật đang tạm dừng)
+            if #RUNLOG ~= lastN and os.clock() - lastW > 10 then
+                lastN, lastW = #RUNLOG, os.clock()
+                saveLog()
+            end
+            if Settings[T_FULL] and (CUR ~= nil or getgenv().KairoSecretsHunting) then
+                if not DC then
+                    pcall(function()
+                        DC = require(RS.DialogueController)
+                    end)
+                end
+                local active = false
+                pcall(function()
+                    active = DC and DC.Active and true or false
+                end)
+                if active then
+                    openSince = openSince or os.clock()
+                    -- hội thoại cần chọn đúng để làm bí mật: bấm lựa chọn đó thay vì đóng
+                    local isHasan = CUR and CUR.name == "Rescue Hasan"
+                    if isHasan and os.clock() - openSince > 1 and os.clock() - (hasanPageAt or 0) > 1.2 then
+                        hasanPageAt = os.clock()
+                        local P = getgenv().KairoPressDialogueOption
+                        local picked = P and P({ "giúp đỡ hasan", "help hasan", "giúp hasan", "cứu hasan" }, { "walk away", "rời đi", "bỏ đi", "rescue", "bí mật" })
+                        if not picked and P then
+                            -- chưa tới trang có lựa chọn: bấm sang trang tiếp
+                            local pg2 = P({}, nil, "PageButton")
+                            if pg2 and not hasanPageLogged then
+                                hasanPageLogged = true
+                                rlog("  Rescue Hasan: bấm sang trang hội thoại tiếp theo")
+                            end
+                        end
+                        if picked then
+                            getgenv().KairoHasanHelped = os.clock()
+                            rlog("  Rescue Hasan: tự bấm lựa chọn hội thoại: " .. tostring(picked))
+                            openSince = os.clock() + 3
+                        elseif os.clock() - openSince > 4 and not hasanBtnLogged then
+                            hasanBtnLogged = true
+                            local list = {}
+                            pcall(function()
+                                for _, g in ipairs(LP.PlayerGui:GetDescendants()) do
+                                    if g:IsA("GuiButton") and g.Visible and g.AbsoluteSize.X > 0 then
+                                        local t = g:IsA("TextButton") and g.Text or ""
+                                        for _, lab in ipairs(g:GetDescendants()) do
+                                            if lab:IsA("TextLabel") or lab:IsA("TextButton") then
+                                                t = t .. " " .. lab.Text
+                                            end
+                                        end
+                                        if #list < 15 then
+                                            list[#list + 1] = g.Name .. "=" .. t:sub(1, 30)
+                                        end
+                                    end
+                                end
+                            end)
+                            rlog("  Rescue Hasan: hội thoại mở nhưng không thấy nút Help Hasan; các nút: " .. table.concat(list, " | "))
+                        end
+                    end
+                    -- Magma Ore: đứng giữa thang máy thì game hiện hội thoại (đi xuống hầm) -> đọc + bấm lựa chọn, KHÔNG đóng
+                    -- (log trước: hội thoại này bị tự đóng 14 lần nên không xuống được)
+                    -- các bí mật có hội thoại phải đi hết (không được đóng): Magma Ore (thang máy), Clown's Jewels (rương xích:
+                    -- "Smash Chains" -> Strong Brute nói xong mới gửi BeginFight; log đêm qua: hội thoại này bị đóng 12 lần nên Brute không ra)
+                    local KEEP = {
+                        ["Magma Ore Extraction"] = { { "descend", "go down", "godown", "down", "ride", "xuống", "đixuống", "vào", "enter", "investigate", "điềutra", "follow", "theo", "yes", "có" },
+                            { "leave", "rời", "bỏ qua", "bỏqua", "không", "never", "walk away", "sneak" } },
+                        ["The Clown's Jewels"] = { { "smash", "chains", "đập", "xích", "phá" }, { "sneak", "lẻn", "bỏ qua", "bỏqua", "rời", "leave" } },
+                        -- phim lẻn vào văn phòng: hội thoại laptop "Uploading..." -> chỉ bấm sang trang, không đóng
+                        ["Early Access"] = { {}, { "bỏ qua", "bỏqua" } },
+                    }
+                    local keep = CUR and KEEP[CUR.name]
+                    local isOre = keep ~= nil
+                    if isOre and os.clock() - openSince > 0.8 and os.clock() - (hasanPageAt or 0) > 1.2 then
+                        hasanPageAt = os.clock()
+                        local DT = getgenv().KairoDialogueText
+                        local said = DT and DT() or ""
+                        if #said > 0 and said ~= getgenv().KairoOreSaid then
+                            getgenv().KairoOreSaid = said
+                            rlog(("  %s: hội thoại: %s"):format(CUR.name, said:sub(1, 220)))
+                        end
+                        local P = getgenv().KairoPressDialogueOption
+                        local picked = P and P(keep[1], keep[2])
+                        if picked then
+                            rlog(("  %s: chọn %s"):format(CUR.name, tostring(picked)))
+                        elseif P then
+                            P({}, nil, "PageButton")
+                        end
+                    end
+                    if os.clock() - openSince > 1.5 and not (isHasan and os.clock() - openSince < 40)
+                        and not (isOre and os.clock() - openSince < 30)
+                        and os.clock() - (getgenv().KairoHoldDialogue or 0) > 0 then
+                        pcall(function()
+                            DC.close()
+                        end)
+                        local title = ""
+                        pcall(function()
+                            for _, g in ipairs(LP.PlayerGui:GetDescendants()) do
+                                if g:IsA("TextLabel") and g.Visible and #g.Text > 20 and g:FindFirstAncestor("Dialogue") then
+                                    title = g.Text:sub(1, 80)
+                                    break
+                                end
+                            end
+                        end)
+                        rlog(("  tự đóng hội thoại (đang làm: %s) %s"):format(CUR and CUR.name or "săn boss", title))
+                        openSince = nil
+                    end
+                else
+                    openSince = nil
+                end
+            else
+                openSince = nil
+            end
+        end
+    end)
+    -- ===== Chef's Kiss: tự farm sẵn nguyên liệu nấu món (công thức đổi mỗi lượt, chỉ biết khi nồi bật ~7 giây) =====
+    -- đã gặp: Sắt Vụn + Quặng Nham Thạch, Fish Tail + Angel Wings -> giữ sẵn mỗi loại nguyên liệu Biển 1 vài cái
+    HS.CHEF_MATS = {
+        { mat = "Fish Tail", isl = "Underwater City", mobs = { "Fishman Warrior", "Fishman Commando" } },
+        { mat = "Angel Wings", isl = "SkyArea2", mobs = { "Royal Squad", "Royal Soldier", "God's Guard", "Shanda" } },
+        { mat = "Magma Ore", isl = "Magma Village", mobs = { "Military Soldier", "Military Spy" } },
+        { mat = "Yeti Fur", isl = "Frozen Village", mobs = { "Yeti" } },
+        { mat = "Leather", isl = "Pirate Village", mobs = { "Pirate", "Brute" } },
+        { mat = "Scrap Metal", isl = "Pirate Village", mobs = { "Brute", "Pirate" } },
+    }
+    HS.CHEF_KEEP = 3
+    HS.chefPrepFail = {} -- [mat] = os.clock() lần farm không ra (đợi 20 phút rồi thử lại)
+    local function matCount(mat)
+        local cc = getgenv().CheckCountItem
+        if not cc then
+            return 99
+        end
+        local n = 0
+        for k = 1, HS.CHEF_KEEP do
+            local ok, has = pcall(cc, mat, k)
+            if ok and has then
+                n = k
+            else
+                break
+            end
+        end
+        return n
+    end
+    local function chefPrepTarget()
+        local okD, done = pcall(isDone, "Chef's Kiss")
+        if okD and done then
+            return nil
+        end
+        local miss = getgenv().KairoChefMissing or {}
+        local list = {}
+        for _, m in ipairs(miss) do
+            for _, e in ipairs(HS.CHEF_MATS) do
+                if e.mat == m then
+                    list[#list + 1] = e
+                end
+            end
+        end
+        for _, e in ipairs(HS.CHEF_MATS) do
+            list[#list + 1] = e
+        end
+        for _, e in ipairs(list) do
+            if os.clock() - (HS.chefPrepFail[e.mat] or -1e9) > 1200 and matCount(e.mat) < (table.find(miss, e.mat) and 1 or HS.CHEF_KEEP) then
+                return e
+            end
+        end
+        return nil
+    end
+    local function chefPrep(e)
+        local center = ISL[e.isl]
+        if not center then
+            HS.chefPrepFail[e.mat] = os.clock()
+            return
+        end
+        local have0 = matCount(e.mat)
+        CUR = { name = "Chef's Kiss (chuẩn bị nguyên liệu)", island = e.isl, started = os.clock(), note = "" }
+        rlog(("=== Chef's Kiss: chuẩn bị nguyên liệu %s (đang có %d, cần %d) -> farm %s ở %s"):format(
+            e.mat, have0, HS.CHEF_KEEP, table.concat(e.mobs, "/"), islName(e.isl)))
+        local t0 = os.clock()
+        local kills, lastSeen = 0, os.clock()
+        while os.clock() - t0 < 300 and Settings[T_FULL] and isSea1() do
+            if getgenv().KairoSecretsHunting or os.clock() < (getgenv().KairoHuntUntil or 0) then
+                break -- săn boss ưu tiên
+            end
+            if matCount(e.mat) >= HS.CHEF_KEEP then
+                break
+            end
+            local r = hrp()
+            local best, bd
+            local en = workspace:FindFirstChild("Enemies")
+            for _, m in ipairs(en and en:GetChildren() or {}) do
+                local hm = m:FindFirstChild("HumanoidRootPart")
+                if hm and IsMobAlive(m) and table.find(e.mobs, m.Name) then
+                    local d = r and (hm.Position - r.Position).Magnitude or 0
+                    if (hm.Position - center).Magnitude < 2500 and (not bd or d < bd) then
+                        best, bd = m, d
+                    end
+                end
+            end
+            if best then
+                lastSeen = os.clock()
+                CUR.note = (vi() and "farm %s: đánh %s (có %d/%d)" or "farming %s: %s (%d/%d)"):format(e.mat, best.Name, matCount(e.mat), HS.CHEF_KEEP)
+                killMob(best, 40)
+                kills += 1
+            else
+                CUR.note = (vi() and "farm %s: chờ %s xuất hiện" or "farming %s: waiting for %s"):format(e.mat, e.mobs[1])
+                if r and (r.Position - center).Magnitude > 150 then
+                    toTarget(CFrame.new(center + Vector3.new(0, 30, 0)))
+                end
+                task.wait(0.5)
+                if os.clock() - lastSeen > 90 then
+                    rlog("  Chef's Kiss: 90 giây không thấy " .. table.concat(e.mobs, "/") .. " quanh " .. islName(e.isl) .. " -> để sau")
+                    break
+                end
+            end
+        end
+        local have1 = matCount(e.mat)
+        rlog(("  Chef's Kiss: farm %s xong lượt này: %d -> %d (hạ %d quái)"):format(e.mat, have0, have1, kills))
+        if have1 >= 1 and getgenv().KairoChefMissing then
+            local left = {}
+            for _, m in ipairs(getgenv().KairoChefMissing) do
+                if m ~= e.mat then
+                    left[#left + 1] = m
+                end
+            end
+            getgenv().KairoChefMissing = #left > 0 and left or nil
+        end
+        if have1 <= have0 then
+            HS.chefPrepFail[e.mat] = os.clock()
+        end
+        CUR = nil
+    end
+    -- luồng làm việc
+    task.spawn(function()
+        ENGINE_THREAD = coroutine.running()
+        local lastSave = os.clock()
+        while true do
+            task.wait(1)
+            while (getgenv().KairoSecretsHunting or os.clock() < (getgenv().KairoHuntUntil or 0)) do
+                task.wait(1)
+            end
+            if Settings[T_FULL] and isSea1() and not getgenv().KairoSecretGoto and needClaim() and os.clock() - lastClaim > math.min(600, 60 * (1 + claimFails)) then
+                getgenv().KairoSecretsWorking = true
+                pcall(claimLevels)
+            elseif Settings[T_FULL] and isSea1() and not getgenv().KairoSecretGoto
+                and (function()
+                    -- log 05:56-06:02: bắt đầu Early Access khi boss Chef còn 216 giây -> bị săn boss cắt ngang giữa phim, hỏng lượt.
+                    -- Boss cần đánh sắp thức (< 5 phút) thì không bắt đầu bí mật mới, chờ săn xong
+                    local lw = HS.waitedSince.lastWant
+                    local wait = lw and lw.due - os.clock()
+                    if Settings[T_AUTO] and wait and wait > -60 and wait < 300 then
+                        if os.clock() - (HS.waitStartLog or 0) > 60 then
+                            HS.waitStartLog = os.clock()
+                            rlog(("[thứ tự] boss %s sắp thức (còn %d giây) -> chưa bắt đầu bí mật mới"):format(tostring(lw.boss), math.floor(wait)))
+                        end
+                        return false
+                    end
+                    return true
+                end)() then
+                local s = pickNext()
+                if s then
+                    getgenv().KairoSecretsWorking = true
+                    local ok, err = pcall(runSecret, s)
+                    if not ok then
+                        rlog("lỗi: " .. tostring(err))
+                        cooldown[s.name] = os.clock() + 300
+                        CUR = nil
+                    end
+                else
+                    -- rảnh (không còn bí mật làm được ngay): farm sẵn nguyên liệu cho Chef's Kiss
+                    local e = chefPrepTarget()
+                    if e then
+                        getgenv().KairoSecretsWorking = true
+                        local okP, errP = pcall(chefPrep, e)
+                        if not okP then
+                            rlog("  Chef's Kiss: lỗi farm nguyên liệu: " .. tostring(errP))
+                            HS.chefPrepFail[e.mat] = os.clock()
+                            CUR = nil
+                        end
+                    else
+                        getgenv().KairoSecretsWorking = false
+                        -- log 14:10-15:41: xong Clown's Jewels rồi đứng im 1,5 giờ. Cổng First Sea chỉ chạy trong phần săn boss
+                        -- (cần bật Auto Awakened Boss) -> tắt nút đó thì gọi thẳng ở đây
+                        local S1 = getgenv().KairoSea1Step
+                        if S1 and not Settings[T_AUTO] then
+                            local okS, busy = pcall(S1)
+                            if okS and busy then
+                                getgenv().KairoSecretsWorking = true
+                            end
+                        end
+                    end
+                end
+            else
+                getgenv().KairoSecretsWorking = false
+                CUR = nil
+            end
+            -- nhịp log 5 phút/lần khi KHÔNG làm gì: để biết vì sao Kairo đứng yên
+            if not CUR and os.clock() - (getgenv().KairoIdleLogAt or 0) > 300 then
+                getgenv().KairoIdleLogAt = os.clock()
+                local lv, cap = levelInfo()
+                local pp = getProg()
+                local done, total, left = 0, 0, {}
+                for addr, d in pairs(type(pp) == "table" and pp or {}) do
+                    total += 1
+                    if d == true then
+                        done += 1
+                    elseif #left < 6 then
+                        local _, _, nm = parseAddr(addr)
+                        left[#left + 1] = tostring(nm or addr)
+                    end
+                end
+                rlog(("[rảnh] cấp %s/%s | bí mật xong %d/%d%s | bật làm bí mật=%s, săn boss=%s, Sea1=%s | đang săn=%s, hẹn săn còn %ds | lần nhận cấp gần nhất %ds trước (lỗi %d)"):format(
+                    tostring(lv), tostring(cap), done, total, #left > 0 and (" (còn: " .. table.concat(left, ", ") .. ")") or "",
+                    tostring(Settings[T_FULL]), tostring(Settings[T_AUTO]), tostring(isSea1()),
+                    tostring(getgenv().KairoSecretsHunting), math.max(0, math.floor((getgenv().KairoHuntUntil or 0) - os.clock())),
+                    math.floor(os.clock() - lastClaim), claimFails or 0))
+            end
+            if os.clock() - lastSave > 60 then
+                lastSave = os.clock()
+                saveLog()
+            end
+        end
+    end)
+    -- gọi trong KairoSecretsStep: giữ quyền điều khiển khi luồng đang làm
+    local function engineOwns()
+        getgenv().KairoEngineOwnsAt = os.clock() -- đánh dấu: lượt này trả true là do luồng làm bí mật, không phải săn boss
+        if getgenv().KairoSecretsWorking and Settings[T_FULL] then
+            StackFarm = false
+            StackFarmOther = false
+            KairoOwner(T_FULL)
+            if CUR then
+                status((vi() and "Bí mật: " or "Secret: ") .. CUR.name .. " • " .. (CUR.note or ""))
+            end
+            return true
+        end
+        return false
+    end
+    getgenv().KairoSecretsEngineOwns = engineOwns
+
+    HS.waitedSince = {}
+    HS.skipUntil = {}
+    -- vật kích hoạt boss đã biết từ mã nguồn game (Frozen Defense: các tảng iceRock trong BonusMoment_Locations)
+    HS.trigCache, HS.trigAt = {}, 0
+    local function bossTrigger(pos)
+        if #HS.trigCache == 0 and os.clock() - HS.trigAt > 60 then
+            HS.trigAt = os.clock()
+            HS.trigCache = {}
+            local map = workspace:FindFirstChild("Map")
+            for _, d in ipairs(map and map:GetDescendants() or {}) do
+                if d.Name == "iceRock" and d:IsA("BasePart") and d.Parent and d.Parent.Name == "BonusMoment_Locations" then
+                    HS.trigCache[#HS.trigCache + 1] = d
+                end
+            end
+        end
+        -- Fountain Wire Repair (Cyborg): các đoạn dây điện đứt (FountainWireRole = Broken) đang gắn thẻ đánh được
+        local list = table.clone(HS.trigCache)
+        for _, d in ipairs(CS:GetTagged("M1HitRegistry")) do
+            if d:IsA("BasePart") and d:GetAttribute("FountainWireRole") == "Broken" then
+                list[#list + 1] = d
+            end
+        end
+        local best, bd
+        for _, d in ipairs(list) do
+            local okT
+            if d:GetAttribute("FountainWireRole") == "Broken" then
+                -- dây đứt chỉ đánh được khi game gắn thẻ M1HitRegistry (lúc bí mật đang mở)
+                -- log 22:00: mỗi sợi chỉ cần 1 cú là sửa xong, nhưng Kairo cứ quay lại đánh sợi đã sửa -> bỏ sợi đã đánh 2 lượt
+                okT = d.Parent ~= nil and CS:HasTag(d, "M1HitRegistry") and (hitTried[d] or 0) < 2
+            else
+                okT = d.Parent ~= nil and d:GetAttribute("FrozenDefenseRockPresent") ~= false and d.Transparency < 1
+            end
+            if okT then
+                local dd = (d.Position - pos).Magnitude
+                if dd < 1500 and (not bd or dd < bd) then
+                    best, bd = d, dd
+                end
+            end
+        end
+        return best
+    end
+    -- ===== minigame mở khóa từng boss Awakened (boss bất tử tới khi giải xong; 1 người giải là cả server đánh được) =====
+    HS.unlockAt = {}
+    local function every(k, secs)
+        if os.clock() - (HS.unlockAt[k] or 0) < secs then
+            return false
+        end
+        HS.unlockAt[k] = os.clock()
+        return true
+    end
+    local function ulog(fmt, ...)
+        rlog("  [mở khóa boss] " .. fmt:format(...))
+    end
+    local function deepDumpU(v, d)
+        d = d or 0
+        if type(v) ~= "table" then
+            return tostring(v)
+        end
+        if d > 2 then
+            return "{...}"
+        end
+        local parts = {}
+        for k, x in pairs(v) do
+            if #parts >= 12 then
+                break
+            end
+            parts[#parts + 1] = tostring(k) .. "=" .. deepDumpU(x, d + 1)
+        end
+        return "{" .. table.concat(parts, ", ") .. "}"
+    end
+    local BOSS_UNLOCK = {}
+    -- minigame chỉ làm được khi game bật nó (SetActive true); chưa từng thấy SetActive thì cứ thử
+    local function momentOn(nm)
+        local sa = MEV[nm] and MEV[nm].SetActive
+        return not (sa and sa.args[1] == false)
+    end
+    -- Warden (Prison): 4 cần gạt (2 cái cùng màu xanh dương), mã đúng KHÁC NHAU mỗi server -> dò từng bước:
+    -- kéo thử từng cần, game trả "Accepted" = đúng bước đó (giữ lại), sai thì game đặt lại -> kéo lại phần đã đúng rồi thử cần khác
+    HS.warden = { known = {}, next = 1 }
+    BOSS_UNLOCK["Prison"] = function()
+        local name = "Lever Jailbreak"
+        local lm = loadedMoment(name)
+        if not lm or not momentOn(name) or not every(name, 1.5) then
+            return false
+        end
+        local root = workspace.Map:FindFirstChild("Prison")
+        root = root and root:FindFirstChild("BonusMoment_Locations", true) or workspace.Map:FindFirstChild("BonusMoment_Locations", true)
+        local fold = root and root:FindFirstChild("Levers")
+        if not fold then
+            if every("wardenNo", 60) then
+                ulog("Warden: không thấy cần gạt")
+            end
+            return false
+        end
+        local levers = {}
+        for _, m in ipairs(fold:GetChildren()) do
+            local arm = m:IsA("Model") and m:FindFirstChild("Lever")
+            if arm and arm:IsA("BasePart") then
+                levers[#levers + 1] = { name = m.Name, part = arm }
+            end
+        end
+        -- mã game sắp cần gạt theo vị trí LÚC ĐỨNG YÊN (lưu lần đầu thấy); cần đã gạt bị nghiêng có thể đổi thứ tự -> dùng vị trí lưu
+        HS.warden.rest = HS.warden.rest or setmetatable({}, { __mode = "k" })
+        for _, l in ipairs(levers) do
+            HS.warden.rest[l.part] = HS.warden.rest[l.part] or l.part.Position
+        end
+        table.sort(levers, function(a1, a2)
+            local p1, p2 = HS.warden.rest[a1.part], HS.warden.rest[a2.part]
+            if math.abs(p1.X - p2.X) > 0.001 then
+                return p1.X < p2.X
+            end
+            return p1.Z < p2.Z
+        end)
+        if #levers == 0 then
+            return false
+        end
+        if not HS.warden.logged then
+            HS.warden.logged = true
+            local nm = {}
+            for i, l in ipairs(levers) do
+                nm[#nm + 1] = i .. "=" .. l.name
+            end
+            ulog("Warden: cần gạt (trái->phải): %s", table.concat(nm, ", "))
+        end
+        local function pull(i)
+            flyTo(levers[i].part.Position + Vector3.new(0, 2, 3), 15)
+            local ok, r = pcall(function()
+                return lm:InvokeServer("Pull", i)
+            end)
+            return ok and type(r) == "table" and tostring(r.Result) or tostring(r)
+        end
+        -- kéo lại các bước đã đúng
+        for k, i in ipairs(HS.warden.known) do
+            local res = pull(i)
+            if res ~= "Accepted" and res ~= "Solved" then
+                ulog("Warden: kéo lại bước %d (cần %d) -> %s, dò lại từ đầu", k, i, res)
+                HS.warden.known, HS.warden.next = {}, 1
+                task.wait(2)
+                return true
+            end
+            if res == "Solved" then
+                ulog("Warden: XONG mã cần gạt")
+                return true
+            end
+            task.wait(0.4)
+        end
+        -- video người chơi gửi (lời thuyết minh): gạt cần 2, 3, 4 rồi quay lại gạt cần 1 (đếm trái->phải khi đứng nhìn tường:
+        -- Xanh dương, Đỏ, Xanh dương, Xanh lá) = Đỏ -> Xanh dương ở giữa (cạnh Đỏ và Xanh lá) -> Xanh lá -> Xanh dương ở đầu kia.
+        -- Thử thứ tự này trước; sai thì mới dò từng bước như cũ
+        if HS.warden.plan == nil then
+            local r, g, blues = nil, nil, {}
+            for k, l in ipairs(levers) do
+                local nm = l.name:lower()
+                if nm:find("red") then
+                    r = k
+                elseif nm:find("green") then
+                    g = k
+                elseif nm:find("blue") then
+                    blues[#blues + 1] = k
+                end
+            end
+            if r and g and #blues == 2 then
+                local lo, hi = math.min(r, g), math.max(r, g)
+                local inner = (blues[1] > lo and blues[1] < hi) and blues[1] or blues[2]
+                local outer = inner == blues[1] and blues[2] or blues[1]
+                HS.warden.plan = { r, inner, g, outer }
+                ulog("Warden: thử thứ tự theo video: Đỏ(%d) -> Xanh dương giữa(%d) -> Xanh lá(%d) -> Xanh dương đầu(%d)", r, inner, g, outer)
+            else
+                HS.warden.plan = false
+            end
+        end
+        if HS.warden.plan and HS.warden.plan[#HS.warden.known + 1] then
+            HS.warden.next = HS.warden.plan[#HS.warden.known + 1]
+        end
+        -- thử cần tiếp theo cho bước kế
+        local i = HS.warden.next
+        local res = pull(i)
+        ulog("Warden: bước %d thử cần %d (%s) -> %s", #HS.warden.known + 1, i, levers[i].name, res)
+        if res == "Solved" then
+            ulog("Warden: XONG mã cần gạt: %s", table.concat(HS.warden.known, "-") .. "-" .. i)
+            HS.warden.known, HS.warden.next = {}, 1
+        elseif res == "Accepted" then
+            table.insert(HS.warden.known, i)
+            HS.warden.next = 1
+        elseif res == "Stuck" then
+            -- mã game: "Stuck" = cần kẹt tạm (đang có người khác gạt / đang đặt lại) -> chờ rồi thử lại CHÍNH cần này
+            task.wait(1.5)
+        else
+            -- sai bước ("Denied"/"Reset": log 18:00 gạt Xanh lá đầu tiên -> Denied, đúng như video: Xanh lá là bước 3)
+            if HS.warden.plan then
+                ulog("Warden: thứ tự theo video sai ở bước %d (%s) -> chuyển sang dò từng bước", #HS.warden.known + 1, res)
+                HS.warden.plan = false
+                HS.warden.known = {}
+            end
+            HS.warden.next = i % #levers + 1
+            task.wait(2) -- chờ game đặt lại cần gạt
+        end
+        return true
+    end
+    -- Lightning God (Upper Skylands): game đánh chuông theo mẫu vũ khí (sự kiện Listen) -> đánh chuông lại đúng thứ tự vũ khí
+    HS.echoC = {}
+    BOSS_UNLOCK["SkyArea2"] = function()
+        -- chỉ làm khi chuông đang sáng / đang có lượt nhịp / Lightning God đã ra; còn lại để phần mây đen (Sky Warlord) lo
+        local ev = MEV["Echoes Through the Clouds"] or {}
+        local glow = ev.Glow and ev.Glow.args[1] == true
+        local recent = ev.Listen and os.clock() - ev.Listen.t < 30
+        local god = false
+        local en = workspace:FindFirstChild("Enemies")
+        for _, m in ipairs(en and en:GetChildren() or {}) do
+            local mn = m.Name:lower()
+            if (mn:find("thunder") or mn:find("lightning")) and IsMobAlive(m) then
+                god = true
+            end
+        end
+        if not (glow or recent or god) then
+            return false
+        end
+        local ok, r = pcall(STEP.echoStep, HS.echoC)
+        if not ok then
+            ulog("Lightning God: lỗi: %s", tostring(r))
+            return false
+        end
+        return r == true
+    end
+    -- Vice Admiral (Marine Fortress): ngồi đại bác trên tháp canh ("Man the cannon") bắn vào mái vòm đỉnh tòa nhà chính
+    HS.viceC = {}
+    HS.domeTop = nil
+    BOSS_UNLOCK["Marine Fortress"] = function()
+        local center = ISL["Marine Fortress"]
+        if not center or not momentOn("Fortress Under Fire") then
+            return false
+        end
+        if not HS.domeTop then
+            local best
+            for _, d in ipairs(workspace.Map:GetDescendants()) do
+                if d:IsA("BasePart") and d.Transparency < 1 then
+                    local p = d.Position
+                    local flat = Vector3.new(p.X - center.X, 0, p.Z - center.Z).Magnitude
+                    if flat < 350 and p.Y < 400 and (not best or p.Y + d.Size.Y / 2 > best.Y) then
+                        best = p + Vector3.new(0, d.Size.Y / 2, 0)
+                    end
+                end
+            end
+            HS.domeTop = best
+            ulog("Vice Admiral: đỉnh tháp chính ở %s", tostring(HS.domeTop))
+        end
+        if not HS.domeTop then
+            return false
+        end
+        HS.viceC.forceTarget = HS.domeTop
+        HS.viceC.forceName = "đỉnh tháp chính"
+        local ok, r = pcall(STEP.battleStep, HS.viceC)
+        if not ok then
+            ulog("Vice Admiral: lỗi bắn đại bác: %s", tostring(r))
+            return false
+        end
+        return r == true
+    end
+    -- Fishman Lord (Underwater City): mở các vỏ trai (thẻ PearlClam) tới khi ra ngọc đen ("Black") -> nhặt ngọc (ClaimPearl) -> boss thức
+    HS.pearl = { opened = {} }
+    BOSS_UNLOCK["Underwater City"] = function()
+        local name = "Pearl of the Deep"
+        local lm = loadedMoment(name)
+        if not lm then
+            return false
+        end
+        local sa = MEV[name] and MEV[name].SetActive
+        if sa and sa.args[1] == false then
+            return false
+        end
+        if HS.pearl.done and os.clock() - HS.pearl.done < 120 then
+            return false
+        end
+        local clams = {}
+        for _, x in ipairs(CS:GetTagged("PearlClam")) do
+            if x:IsDescendantOf(workspace) and not HS.pearl.opened[x] then
+                local part = x:IsA("BasePart") and x or x.PrimaryPart or x:FindFirstChildWhichIsA("BasePart", true)
+                if part and part.LocalTransparencyModifier < 1 then
+                    clams[#clams + 1] = { m = x, p = part }
+                end
+            end
+        end
+        if #clams == 0 then
+            if every("pearlNone", 30) then
+                ulog("Fishman Lord: không còn vỏ trai nào để mở (đã mở %d)", (function()
+                    local n = 0
+                    for _ in pairs(HS.pearl.opened) do
+                        n += 1
+                    end
+                    return n
+                end)())
+                HS.pearl.opened = {} -- trai mọc lại (ClamRespawned): cho mở lại
+            end
+            return false
+        end
+        local r = hrp()
+        table.sort(clams, function(a1, a2)
+            if not r then
+                return false
+            end
+            return (a1.p.Position - r.Position).Magnitude < (a2.p.Position - r.Position).Magnitude
+        end)
+        for i = 1, math.min(3, #clams) do
+            local cl = clams[i]
+            local pt = (cl.p.CFrame * CFrame.new(0, 0, -3.5)).Position
+            flyTo(pt + Vector3.new(0, 2, 0), 20)
+            local ok, res = pcall(function()
+                return lm:InvokeServer("OpenClam", cl.m)
+            end)
+            HS.pearl.opened[cl.m] = true
+            ulog("Fishman Lord: mở vỏ trai %s -> %s", cl.m:GetFullName():sub(-40), tostring(ok and res))
+            if ok and res == "Black" then
+                task.wait(1.2)
+                for _ = 1, 5 do
+                    local okC, rc = pcall(function()
+                        return lm:InvokeServer("ClaimPearl")
+                    end)
+                    ulog("Fishman Lord: nhặt Ngọc Trai Đen -> %s", tostring(okC and rc))
+                    if okC and rc == true then
+                        HS.pearl.done = os.clock()
+                        ulog("Fishman Lord: ĐÃ có ngọc -> boss thức, đánh được")
+                        return true
+                    end
+                    task.wait(0.8)
+                end
+                return true
+            elseif ok and res == "Mimic" then
+                killMyEnemies(pt, 80) -- trai giả: có quái nhảy ra
+            end
+            task.wait(0.3)
+        end
+        return true
+    end
+    -- Yeti (Frozen Village): bật Haki vũ trang rồi phá khối băng (khối băng đã có trong bossTrigger)
+    BOSS_UNLOCK["Frozen Village"] = function()
+        if every("buso", 30) then
+            pcall(function()
+                if not LP.Character:FindFirstChild("HasBuso") then
+                    RS.Remotes.CommF_:InvokeServer("Buso")
+                    ulog("Yeti: bật Haki vũ trang")
+                end
+            end)
+        end
+        return false
+    end
+    -- Chef (Pirate Village, tầng trên quán rượu): mở nồi, bỏ đúng nguyên liệu (cá + Yeti Fur...) rồi nấu
+    BOSS_UNLOCK["Pirate Village"] = function()
+        local name = "Chef's Kiss"
+        local lm = loadedMoment(name)
+        if not lm or not every(name, 25) then
+            return false
+        end
+        -- tới nồi nấu: nút bấm quanh quán có chữ Cook/Cauldron/Pot
+        local pot
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if d:IsA("ProximityPrompt") then
+                local t = (d.ActionText .. d.ObjectText .. (d.Parent and d.Parent.Name or "")):lower()
+                if t:find("cauldron") or t:find("cook") or t:find("pot") or t:find("nấu") then
+                    pot = d
+                    break
+                end
+            end
+        end
+        if pot then
+            local pp = posOf(pot)
+            if pp then
+                flyTo(pp + Vector3.new(0, 3, 3), 20)
+            end
+        end
+        local ok, st = pcall(function()
+            return lm:InvokeServer("OpenCauldron")
+        end)
+        if not ok or type(st) ~= "table" then
+            ulog("Chef: mở nồi -> %s (nồi %s)", tostring(st), pot and pot:GetFullName() or "không thấy")
+            return pot ~= nil
+        end
+        local placed, owned = {}, st.Owned or {}
+        for _, m in ipairs(st.Placed or {}) do
+            placed[m] = true
+        end
+        local miss = {}
+        for _, m in ipairs(st.Recipe or {}) do
+            if not placed[m] then
+                if (owned[m] or 0) > 0 then
+                    local okI, r = pcall(function()
+                        return lm:InvokeServer("Insert", m)
+                    end)
+                    ulog("Chef: bỏ %s vào nồi -> %s", tostring(m), tostring(okI and r))
+                    task.wait(0.5)
+                else
+                    miss[#miss + 1] = tostring(m)
+                end
+            end
+        end
+        if #miss > 0 then
+            ulog("Chef: thiếu nguyên liệu: %s (cần câu cá / farm Yeti Fur trước)", table.concat(miss, ", "))
+        else
+            local okC, r = pcall(function()
+                return lm:InvokeServer("Cook")
+            end)
+            ulog("Chef: nấu -> %s", tostring(okC and r))
+        end
+        pcall(function()
+            lm:FireServer("CloseCauldron")
+        end)
+        return true
+    end
+    -- Sky Warlord (The Tyrant Awakens): khi boss sắp thức, các ĐÁM MÂY ĐEN hiện quanh chỗ boss -> đánh tan hết
+    -- video 1:01:50-1:02:02: mây đen bay quanh NGÔI ĐỀN Skylands trên (game báo tâm sân đấu (-6271,5512,1885)),
+    -- cách điểm đứng của đảo ~4200 stud -> trước đây quét quanh điểm đứng nên không bao giờ thấy mây
+    HS.TYRANT_ARENA = Vector3.new(-6271, 5512, 1885)
+    local function darkCloudUnlock(bossPos)
+        local aw = MEV["The Tyrant Awakens"] and MEV["The Tyrant Awakens"].Awakened
+        local center = (aw and typeof(aw.args[1]) == "Vector3" and aw.args[1]) or HS.TYRANT_ARENA
+        local r0 = hrp()
+        if r0 and (r0.Position - center).Magnitude > 350 then
+            if every("darkGo", 20) then
+                ulog("Sky Warlord: bay tới ngôi đền (%d,%d,%d) để tìm mây đen", center.X, center.Y, center.Z)
+            end
+            toTarget(CFrame.new(center + Vector3.new(0, 40, 0)))
+            return true
+        end
+        if not every("darkScan", 3) then
+            return false
+        end
+        local best, bd
+        for _, d in ipairs(workspace:GetPartBoundsInRadius(center, 450)) do
+            if d:IsA("BasePart") and d.Transparency < 0.9 and not d:IsDescendantOf(LP.Character)
+                and not d:FindFirstAncestor("CloudPieces") and (hitTried[d] or 0) < 8 then
+                local col = d.Color
+                local dark = (col.R + col.G + col.B) / 3 < 0.35
+                local nm = d:GetFullName():lower()
+                local cloudish = nm:find("cloud") or nm:find("storm") or nm:find("tyrant") or (d:IsA("MeshPart") and d.Material == Enum.Material.Neon)
+                if dark and cloudish and not d:FindFirstAncestor("Enemies") then
+                    local dist = (d.Position - center).Magnitude
+                    if not bd or dist < bd then
+                        best, bd = d, dist
+                    end
+                end
+            end
+        end
+        if not best then
+            if every("darkNone", 30) then
+                -- ghi lại các vật tối màu quanh đền để biết đúng tên mây đen
+                local l = {}
+                for _, d in ipairs(workspace:GetPartBoundsInRadius(center, 450)) do
+                    if d:IsA("BasePart") and d.Transparency < 0.9 and (d.Color.R + d.Color.G + d.Color.B) / 3 < 0.25 and #l < 8
+                        and not d:IsDescendantOf(LP.Character) then
+                        l[#l + 1] = ("%s(%s %dx%dx%d)"):format(d:GetFullName():sub(-50), d.ClassName, d.Size.X, d.Size.Y, d.Size.Z)
+                    end
+                end
+                ulog("Sky Warlord: không thấy mây đen quanh đền. Vật tối màu gần đó: %s", #l > 0 and table.concat(l, " | ") or "không có")
+            end
+            return false
+        end
+        hitTried[best] = (hitTried[best] or 0) + 1
+        if hitTried[best] == 1 then
+            ulog("Sky Warlord: đánh mây đen %s", best:GetFullName())
+        end
+        hitThing(best, 3)
+        return true
+    end
+    getgenv().KairoDarkCloudUnlock = darkCloudUnlock
+    -- minigame của boss đang bật? (cần gạt Warden, dây điện Cyborg, nồi Chef, chuông Thunder God)
+    getgenv().KairoBossMinigameActive = function()
+        for _, nm in ipairs({ "Lever Jailbreak", "Chef's Kiss" }) do
+            local sa = MEV[nm] and MEV[nm].SetActive
+            if sa and sa.args[1] == true then
+                return nm
+            end
+        end
+        -- dây điện Cyborg: chỉ khi minigame thật sự bật (SetActive=true lúc boss Armed). Log 07:58: boss còn ngủ (Dormant)
+        -- mà dây vẫn có thẻ -> báo "minigame vừa bật" hàng nghìn lần, Kairo đứng im 30 giây
+        local saW = MEV["Fountain Wire Repair"] and MEV["Fountain Wire Repair"].SetActive
+        -- log 23:01: đang đánh Thunder God ở Skylands mà báo "còn 7 dây điện đứt" (sự kiện dây Cyborg cũ còn lưu) -> chỉ xét dây khi đang săn Cyborg
+        local hbW = tostring(getgenv().KairoHuntBoss or ""):lower()
+        if saW and saW.args[1] == true and (hbW == "" or hbW:find("cyborg")) then
+            local broken = {}
+            for _, d in ipairs(CS:GetTagged("M1HitRegistry")) do
+                if d:IsA("BasePart") and d:GetAttribute("FountainWireRole") == "Broken" then
+                    if (hitTried[d] or 0) < 2 then
+                        return "Fountain Wire Repair"
+                    end
+                    broken[#broken + 1] = d
+                end
+            end
+            if #broken > 0 then
+                -- còn dây đứt nhưng đã đánh 2 lượt (bị giật điện / đánh hụt) -> cho đánh lại từ đầu
+                for _, d in ipairs(broken) do
+                    hitTried[d] = 0
+                end
+                return "Fountain Wire Repair"
+            end
+        end
+        local g = MEV["Echoes Through the Clouds"] and MEV["Echoes Through the Clouds"].Glow
+        if g and g.args[1] == true then
+            return "Echoes Through the Clouds"
+        end
+        return nil
+    end
+    local function bossUnlock(key, bossPos)
+        local f = key and BOSS_UNLOCK[key]
+        local r = false
+        if f then
+            local ok, res = pcall(f)
+            if not ok then
+                ulog("lỗi: %s", tostring(res))
+            end
+            r = ok and res == true
+        end
+        local hb = tostring(getgenv().KairoHuntBoss or ""):lower()
+        if not r and key == "SkyArea2" and (hb:find("lightning") or hb:find("thunder")) then
+            -- lịch boss chọn Lightning God (Echoes Through the Clouds): tới chuông vàng, nói Sky Quest Giver 2, chuông sáng thì đánh nhịp
+            HS.echoC.hunt = true
+            local ok3, res3 = pcall(STEP.echoStep, HS.echoC)
+            if not ok3 then
+                ulog("Lightning God: lỗi: %s", tostring(res3))
+            end
+            return ok3 and res3 == true
+        end
+        if not r and key == "SkyArea2" then
+            local ok2, res2 = pcall(darkCloudUnlock, bossPos)
+            r = ok2 and res2 == true
+        end
+        return r
+    end
+    -- gọi từ vòng lặp ưu tiên của Kairo; trả true khi đang giữ quyền điều khiển nhân vật
+    -- tìm vật ẩn mở khóa boss: ProximityPrompt / ClickDetector / vật lấp lánh quanh đảo (mỗi vật thử 2 lần)
+    HS.triedHidden = setmetatable({}, { __mode = "k" })
+    HS.loggedHidden = {}
+    HS.hiddenCache, HS.hiddenAt = {}, 0
+    local function huntHiddenTrigger(center, boss)
+        -- quét toàn bộ game rất nặng: chỉ quét lại mỗi 20 giây
+        if os.clock() - HS.hiddenAt > 20 then
+            HS.hiddenAt = os.clock()
+            HS.hiddenCache = {}
+            for _, d in ipairs(workspace:GetDescendants()) do
+                if d:IsA("ProximityPrompt") or d:IsA("ClickDetector") or d:IsA("ParticleEmitter") or d:IsA("Sparkles") then
+                    HS.hiddenCache[#HS.hiddenCache + 1] = d
+                end
+            end
+        end
+        local cands = {}
+        for _, d in ipairs(HS.hiddenCache) do
+            local part, kind
+            if d:IsA("ProximityPrompt") and d.Enabled then
+                part, kind = d.Parent, "nút"
+            elseif d:IsA("ClickDetector") then
+                part, kind = d.Parent, "bấm"
+            elseif (d:IsA("ParticleEmitter") or d:IsA("Sparkles")) and d.Enabled then
+                local n = (d.Name .. (d.Parent and d.Parent.Name or "")):lower()
+                if n:find("shin") or n:find("glint") or n:find("sparkl") or n:find("glow") or n:find("twinkl") then
+                    part, kind = d.Parent, "lấp lánh"
+                end
+            end
+            -- bỏ rương, áp phích truy nã, hiệu ứng của rương: không liên quan boss
+            local junk = part and (part:FindFirstAncestor("ChestModels") or part:FindFirstAncestor("Posters")
+                or part.Name:lower():find("chest") or (d.Name == "LootTexture"))
+            if part and not junk and part:IsA("BasePart") and not part:IsDescendantOf(LP.Character) and not (boss and part:IsDescendantOf(boss)) then
+                local dist = (part.Position - center).Magnitude
+                if dist < 900 and (HS.triedHidden[d] or 0) < 2 then
+                    cands[#cands + 1] = { d = d, part = part, kind = kind, dist = dist }
+                end
+            end
+        end
+        table.sort(cands, function(a1, a2)
+            return a1.dist < a2.dist
+        end)
+        local key = tostring(boss and boss.Name) .. "@" .. tostring(math.floor(center.X))
+        if not HS.loggedHidden[key] then
+            HS.loggedHidden[key] = true
+            local l = {}
+            for i = 1, math.min(15, #cands) do
+                local c0 = cands[i]
+                l[#l + 1] = ("%s %s@%d"):format(c0.kind, c0.part:GetFullName(), c0.dist)
+            end
+            rlog("  [săn boss] vật ẩn quanh đảo có thể mở khóa boss: " .. (#l > 0 and table.concat(l, " | ") or "không có"))
+        end
+        local c1 = cands[1]
+        if not c1 then
+            return false
+        end
+        HS.triedHidden[c1.d] = (HS.triedHidden[c1.d] or 0) + 1
+        rlog(("  [săn boss] thử %s: %s"):format(c1.kind, c1.part:GetFullName()))
+        flyTo(c1.part.Position + Vector3.new(0, 3, 0), 15)
+        if c1.kind == "nút" then
+            pcall(fireproximityprompt, c1.d)
+        elseif c1.kind == "bấm" then
+            pcall(fireclickdetector, c1.d)
+        else
+            hitThing(c1.part, 3)
+        end
+        task.wait(1)
+        return true
+    end
+    local STICKY = nil
+    HS.BOSS_IMMUNE = setmetatable({}, { __mode = "k" })
+    HS.LOGGED_WIRES = setmetatable({}, { __mode = "k" })
+    HS.HINT_WASNT_NIL = false
+    HS.bossPrep = {}
+    local function deepDump(v, depth)
+        depth = depth or 0
+        if type(v) ~= "table" then
+            return typeof(v) == "Instance" and v:GetFullName() or tostring(v)
+        end
+        if depth > 3 then
+            return "{...}"
+        end
+        local parts, n = {}, 0
+        for k, x in pairs(v) do
+            n += 1
+            if n > 20 then
+                parts[#parts + 1] = "..."
+                break
+            end
+            parts[#parts + 1] = tostring(k) .. "=" .. deepDump(x, depth + 1)
+        end
+        return "{" .. table.concat(parts, ", ") .. "}"
+    end
+    local function allSecretsDone(pp)
+        if type(pp) ~= "table" then
+            return false
+        end
+        local n = 0
+        for _, done in pairs(pp) do
+            if done ~= true then
+                return false
+            end
+            n += 1
+        end
+        return n >= 39
+    end
+    local RUMOR_DONE = {}
+    -- đổi server tìm boss chưa hạ: chỉ khi đã hết bí mật thường làm được ngay, không đang săn/làm gì
+    local hopping = false
+    local HOPST = { at = 0, whyAt = 0 } -- thời điểm đổi server + lý do chưa đổi gần nhất (gộp 1 biến: hàm này đã sát giới hạn 200 biến)
+    local function maybeHop(reason)
+        -- người dùng: "còn thiếu boss cuối (chuông) mà không thấy chuyển server dù đã bật" -> ghi rõ lý do KHÔNG đổi (1 phút/lần)
+        local function no(why)
+            if why ~= HOPST.why or os.clock() - HOPST.whyAt > 60 then
+                HOPST.why, HOPST.whyAt = why, os.clock()
+                rlog("[đổi server] chưa đổi: " .. why .. " | lý do muốn đổi: " .. tostring(reason))
+            end
+            return false
+        end
+        if hopping and os.clock() - HOPST.at > 120 then
+            hopping = false -- lần đổi trước treo (không vào được server mới) -> cho thử lại
+            rlog("[đổi server] lần đổi trước treo quá 2 phút -> thử lại")
+        end
+        if hopping then
+            return no("đang đổi server dở")
+        end
+        if not Settings[T_HOP] then
+            return no("chưa bật nút \"" .. T_HOP .. "\"")
+        end
+        -- log 17:30-17:57: lượt giữ săn Wysper (3 phút từ 17:00) đã hết hạn mà biến STICKY vẫn còn -> chặn đổi server mãi. Hết hạn thì xóa
+        if STICKY and os.clock() >= (STICKY.untilT or 0) then
+            rlog("[đổi server] lượt giữ săn " .. tostring(STICKY.boss) .. " đã hết hạn -> bỏ")
+            STICKY = nil
+        end
+        if STICKY then
+            return no("đang giữ lượt săn " .. tostring(STICKY.boss) .. " (đồng hồ boss vừa về 0)")
+        end
+        if CUR then
+            return no("đang làm " .. tostring(CUR.name))
+        end
+        if os.clock() - JOINED_AT < 90 then
+            return no("mới vào server chưa đủ 90 giây") -- để Kairo nhận thưởng / xem bí mật ở đây trước
+        end
+        local pp = getProg()
+        if not pp then
+            return no("chưa đọc được tiến độ bí mật")
+        end
+        if allSecretsDone(pp) then
+            return no("đã xong đủ 39 bí mật") -- không cần đổi server tìm boss nữa
+        end
+        for addr, done in pairs(pp) do
+            local _, _, nm = parseAddr(addr)
+            local cf = nm and SECRETS[nm]
+            if nm and not done and cf and cf.handler and not cf.boss and not isAwakened(addr, nm)
+                and (cooldown[nm] or 0) < os.clock() then
+                return no("còn bí mật " .. nm .. " chưa thử ở server này") -- kể cả loại phải chờ sự kiện: thử trước đã
+            end
+        end
+        -- bí mật đã thử ở server này nhưng sự kiện chưa tới (xương rồng, khỉ...): server khác có thể đang có
+        local waiting = {}
+        for addr, done in pairs(pp) do
+            local _, _, nm = parseAddr(addr)
+            local cf = nm and SECRETS[nm]
+            if nm and not done and cf and cf.handler and not cf.boss and mustWait[nm] then
+                table.insert(waiting, nm)
+            end
+        end
+        hopping = true
+        HOPST.at = os.clock()
+        rlog("[đổi server] " .. tostring(reason)
+            .. (#waiting > 0 and (" | bí mật đang chờ sự kiện, thử ở server mới: " .. table.concat(waiting, ", ")) or ""))
+        pcall(function()
+            if not Settings["Auto Load Script"] then
+                SaveSettings("Auto Load Script", true) -- để Kairo tự chạy lại ở server mới
+            end
+        end)
+        task.spawn(function()
+            pcall(HopServer, 3)
+            hopping = false
+        end)
+        return true
+    end
+    -- ===== First Sea Completed: giải đố cổng dịch chuyển Middle Town sau khi xong đủ 39 bí mật =====
+    -- Video: đứng trong cổng, chọn 13 đảo đúng thứ tự (Starter > Jungle > Pirate Village > Desert > Snow > Marine Fortress >
+    -- Skylands > Prison > Colosseum > Magma > Underwater City > Upper Skylands > Fountain) -> FIRST SEA COMPLETED -> lên cấp.
+    -- Mã game (Controllers.IslandController.WorldTeleporter): câu đố chạy ở client, xong chỉ gửi RF/WorldTeleporter {Type="CompleteMap"}.
+    local SEA1 = { tries = 0, nextT = 0, logged = {} }
+    pcall(function()
+        SEA1.K = require(RS.Controllers.IslandController.WorldTeleporter.CONSTANTS)
+    end)
+    local function sea1Log(key, msg)
+        if not SEA1.logged[key] then
+            SEA1.logged[key] = true
+            rlog("[First Sea] " .. msg)
+        end
+    end
+    local function sea1Completed()
+        local k = SEA1.K and SEA1.K.COMPLETED_ATTR_KEY
+        return k and LP:GetAttribute(k) == true
+    end
+    -- tọa độ thật của cổng (hồ xoáy xanh trong tòa nhà ở Middle Town), lấy từ log người chơi đứng trong cổng
+    local SEA1_GATE = Vector3.new(-558.2, 12, 1621.9)
+    local sea1Step
+    sea1Step = function()
+        if SEA1.gaveUp or os.clock() < SEA1.nextT then
+            return false
+        end
+        if sea1Completed() then
+            sea1Log("done", "đã hoàn thành First Sea (CompletedMap=true)")
+            SEA1.gaveUp = true
+            return false
+        end
+        if not allSecretsDone(getProg()) then
+            return false
+        end
+        local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then
+            return false
+        end
+        StackFarm = false
+        StackFarmOther = false
+        KairoOwner("Island Secrets")
+        status(vi() and "First Sea: vào cổng dịch chuyển Middle Town" or "First Sea: entering Middle Town teleporter")
+        if (hrp.Position - SEA1_GATE).Magnitude > 12 then
+            sea1Log("fly", ("xong đủ 39 bí mật -> bay vào cổng dịch chuyển Middle Town %s (mở khóa=%s)"):format(
+                tostring(SEA1_GATE), tostring(SEA1.K and LP:GetAttribute(SEA1.K.UNLOCKED_ATTR_KEY))))
+            toTarget(CFrame.new(SEA1_GATE))
+            return true
+        end
+        SEA1.tries += 1
+        local loc = KairoNetInvoke("RF/WorldTeleporter", { Type = "GetLocations" })
+        rlog(("[First Sea] lần %d: đứng trong cổng %s. GetLocations -> %s"):format(SEA1.tries, tostring(hrp.Position), deepDump(loc)))
+        local lv0 = select(1, levelInfo())
+        local res = KairoNetInvoke("RF/WorldTeleporter", { Type = "CompleteMap" })
+        rlog("[First Sea] gửi CompleteMap (thay cho chọn 13 đảo đúng thứ tự) -> " .. deepDump(res))
+        -- hiệu ứng hoàn thành dài 9 giây, thuộc tính/cấp có thể cập nhật sau đó
+        for _ = 1, 30 do
+            task.wait(0.5)
+            if sea1Completed() then
+                break
+            end
+        end
+        local lv1, cap1 = levelInfo()
+        if sea1Completed() or (type(res) == "table" and res.WasSuccess == true) then
+            rlog(("[First Sea] THÀNH CÔNG: First Sea Completed! cấp %s -> %s (giới hạn %s, CompletedMap=%s)"):format(
+                tostring(lv0), tostring(lv1), tostring(cap1), tostring(sea1Completed())))
+            SEA1.gaveUp = true
+            return false
+        end
+        rlog(("[First Sea] chưa ghi nhận (cấp %s, giới hạn %s)"):format(tostring(lv1), tostring(cap1)))
+        if SEA1.tries >= 3 then
+            rlog("[First Sea] thử 3 lần chưa được -> dừng (gửi log cho Kairo)")
+            SEA1.gaveUp = true
+        else
+            SEA1.nextT = os.clock() + 30
+        end
+        return false
+    end
+    getgenv().KairoSea1Step = sea1Step -- luồng làm bí mật gọi khi rảnh (kể cả lúc tắt săn boss)
+    local stepErrAt, stepErrMsg = 0, nil
+    local KairoSecretsStepInner
+    function KairoSecretsStep()
+        -- bí mật đang trong thử thách có đồng hồ (vd Crowd Favorite 90 giây): không cho phần săn boss chen ngang
+        if (getgenv().KairoSecretCritical or 0) > os.clock() then
+            return false
+        end
+        -- trong lúc phần săn boss đang chạy (đánh boss 15s, bay tới NPC tin đồn...) luồng bí mật phải đứng yên
+        local prevLease = getgenv().KairoHuntUntil or 0
+        getgenv().KairoHuntUntil = math.max(prevLease, os.clock() + 120)
+        getgenv().KairoHuntWhy = "kiểm tra boss Awakened"
+        local t0 = os.clock()
+        local ok, r = pcall(KairoSecretsStepInner)
+        -- log 06:00: đang làm nhịp chuông (trả true nhưng quên bật cờ săn boss) thì luồng bí mật lại bay đi làm Clown's Jewels
+        -- -> mọi lượt săn boss trả true (không phải do luồng bí mật) đều giữ luồng bí mật đứng yên
+        local byEngine = (getgenv().KairoEngineOwnsAt or 0) >= t0
+        if ok and r and (getgenv().KairoSecretsHunting or not byEngine) then
+            getgenv().KairoHuntUntil = os.clock() + 4
+        elseif ok then
+            getgenv().KairoHuntUntil = 0
+        else
+            getgenv().KairoHuntUntil = os.clock() + 4
+        end
+        if ok then
+            return r
+        end
+        local msg = tostring(r)
+        if msg ~= stepErrMsg or os.clock() - stepErrAt > 60 then
+            stepErrMsg, stepErrAt = msg, os.clock()
+            pcall(rlog, "[LỖI săn boss] " .. msg)
+        end
+        return getgenv().KairoSecretsHunting == true
+    end
+    KairoSecretsStepInner = function()
+        -- 1. lệnh "bay tới đảo của bí mật"
+        local go = getgenv().KairoSecretGoto
+        if go then
+            if not isSea1() then
+                getgenv().KairoSecretGoto = nil
+                return false
+            end
+            local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            if not hrp or (hrp.Position - go.pos).Magnitude < 30 or os.clock() - go.t > 240 then
+                getgenv().KairoSecretGoto = nil
+                return false
+            end
+            StackFarm = false
+            StackFarmOther = false
+            KairoOwner("Island Secrets")
+            status((vi() and "Đang bay tới " or "Flying to ") .. go.label)
+            toTarget(CFrame.new(go.pos))
+            return true
+        end
+        -- 2. săn boss Awakened (ưu tiên hơn tự làm bí mật vì boss theo giờ server)
+        getgenv().KairoSecretsHunting = false
+        if not Settings[T_AUTO] or not isSea1() then
+            return getgenv().KairoSecretsEngineOwns and getgenv().KairoSecretsEngineOwns() or false
+        end
+        -- 2b. xong đủ 39 bí mật -> giải đố cổng Middle Town (First Sea Completed)
+        if sea1Step() then
+            return true
+        end
+        local h = getHint()
+        -- log 19:00: Thunder God thức đúng giờ thì game thôi trả gợi ý, mà lúc đồng hồ về 0 Kairo đang bận chuông nên chưa kịp giữ lượt
+        -- -> Kairo bỏ săn, đứng rảnh 20 phút. Nhớ boss cần đánh gần nhất + giờ thức; mất gợi ý quanh giờ đó thì vẫn săn tiếp 15 phút
+        if (not h or not h.Island) and not (STICKY and os.clock() < STICKY.untilT) then
+            local lw = HS.waitedSince.lastWant
+            if lw and os.clock() > lw.due - 180 and os.clock() < lw.due + 900 then
+                STICKY = { key = lw.key, boss = lw.boss, untilT = lw.due + 900, id = lw.id }
+                rlog(("[săn boss] mất gợi ý lúc %s thức -> vẫn săn %s ở %s thêm %d giây"):format(
+                    tostring(lw.boss), tostring(lw.boss), tostring(lw.key), math.floor(lw.due + 900 - os.clock())))
+            end
+        end
+        if not h or not h.Island then
+            -- lúc boss thức game có thể không trả gợi ý nữa: vẫn giữ lượt săn đang dở
+            if STICKY and os.clock() < STICKY.untilT then
+                if HS.waitedSince.nilHintLogged ~= STICKY.id then
+                    HS.waitedSince.nilHintLogged = STICKY.id
+                    rlog(("[săn boss] game không trả gợi ý nữa (%s) -> vẫn giữ săn %s ở %s"):format(
+                        h and "thiếu tên đảo" or "trống", tostring(STICKY.boss), tostring(STICKY.key)))
+                end
+                h = { Boss = STICKY.boss, Island = STICKY.key, State = "Armed", Seconds = 0 }
+            else
+                if HS.HINT_WASNT_NIL then
+                    HS.HINT_WASNT_NIL = false
+                    rlog("[săn boss] game không trả gợi ý boss nào")
+                end
+                -- boss Awakened thức mỗi giờ (XX:00), lịch báo trước 30 phút (XX:30). Chưa có lịch thì server nào cũng
+                -- chưa có -> KHÔNG đổi server lúc này (đổi cũng vô ích), làm bí mật thường trong lúc chờ
+                return engineOwns()
+            end
+        end
+        HS.HINT_WASNT_NIL = true
+        local key = resolveIsland(h.Island)
+        do
+            local sig = tostring(h.Boss) .. "|" .. tostring(key) .. "|" .. tostring(h.State)
+            if HS.waitedSince.hintSig ~= sig then
+                HS.waitedSince.hintSig = sig
+                local lf = secondsLeft(h)
+                rlog(("[săn boss] gợi ý của server này: %s ở %s, trạng thái %s, còn %s giây | còn cần đánh: %s"):format(
+                    tostring(h.Boss), tostring(key), tostring(h.State), tostring(lf and math.floor(lf)),
+                    tostring(bossWanted(key, h.Boss)) .. (Settings[T_DONE] and " (đang bật đánh cả boss đã xong)" or "")))
+            end
+        end
+        local id = tostring(key) .. "|" .. tostring(h.Boss)
+        local st = tostring(h.State)
+        local left = secondsLeft(h)
+        -- giữ lượt săn 3 phút sau khi đồng hồ về 0 (game có thể đổi gợi ý sang boss kế tiếp ngay lúc boss thức)
+        if left ~= nil and left <= 8 and st == "Dormant" then
+            STICKY = { key = key, boss = h.Boss, untilT = os.clock() + 180, id = id }
+        end
+        if STICKY and os.clock() < STICKY.untilT and (STICKY.key ~= key or STICKY.boss ~= h.Boss or (left or 999) > 60) then
+            if STICKY.id ~= HS.waitedSince.stickyLogged then
+                HS.waitedSince.stickyLogged = STICKY.id
+                rlog(("[săn boss] đồng hồ về 0: giữ săn %s ở %s thêm 3 phút (gợi ý hiện tại: %s ở %s, %s)"):format(
+                    tostring(STICKY.boss), tostring(STICKY.key), tostring(h.Boss), tostring(key), st))
+            end
+            key, id = STICKY.key, STICKY.id
+            h = { Boss = STICKY.boss, Island = STICKY.key, State = "Armed" }
+            st, left = "Armed", 0
+        end
+
+        if (HS.skipUntil[id] or 0) > os.clock() then
+            return engineOwns()
+        end
+        if key and not bossWanted(key, h.Boss) then
+            -- boss của lượt này ở server này đã hạ rồi: trong 30 phút báo trước, đổi server tìm boss CHƯA hạ
+            -- (còn < 2 phút thì thôi, không kịp bay tới)
+            if st == "Dormant" and (left == nil or left > 120) then
+                maybeHop(("boss lượt này %s ở %s đã hạ rồi (còn %s giây) -> tìm server có boss chưa hạ"):format(
+                    tostring(h.Boss), tostring(key), tostring(left and math.floor(left))))
+            end
+            return engineOwns()
+        end
+        -- boss CHƯA hạ: ở lại server này chờ, không đổi server dù còn lâu
+        if HS.waitedSince["stay" .. id] == nil then
+            HS.waitedSince["stay" .. id] = true
+            rlog(("[săn boss] %s ở %s chưa hạ -> ở lại server này chờ (còn %s giây)"):format(
+                tostring(h.Boss), tostring(key), tostring(left and math.floor(left))))
+        end
+        -- trạng thái lạ (game đổi tên) cũng coi như đang mở, trừ khi đang ngủ/đã xong
+        local active = st ~= "Dormant" and st ~= "Completed" and st ~= "Cooldown" and st ~= "nil"
+        if bossWanted(key, h.Boss) and left ~= nil and st == "Dormant" then
+            HS.waitedSince.lastWant = { boss = h.Boss, key = key, due = os.clock() + left, id = id }
+        end
+        -- Thunder God (Echoes): phải làm chuông trước khi boss thức -> tới sớm 10 phút (log 18:57: tới trước 2,5 phút, kẹt đường 90 giây, không kịp)
+        local lead = (tostring(h.Boss):find("God") and 600) or LEAD
+        local soon = st == "Dormant" and left ~= nil and left <= lead
+        getgenv().KairoHuntBoss = h and h.Boss
+        if HS.waitedSince["seen" .. id] ~= st then
+            HS.waitedSince["seen" .. id] = st
+            rlog(("[săn boss] %s ở %s: trạng thái %s, còn %s giây"):format(tostring(h.Boss), tostring(key), st, tostring(left and math.floor(left))))
+        end
+        if not (active or soon) then
+            if HS.waitedSince["hunting" .. id] then
+                HS.waitedSince["hunting" .. id] = nil
+                rlog(("[săn boss] thôi săn %s: trạng thái %s, còn %s giây"):format(tostring(h.Boss), st, tostring(left and math.floor(left))))
+            end
+            HS.waitedSince[id] = nil
+            return engineOwns()
+        end
+        HS.waitedSince["hunting" .. id] = true
+        local boss, score = findBoss(h.Boss)
+        -- NHẬT KÝ CHI TIẾT khi đang săn (5 giây/lần): trạng thái, vị trí, quái quanh đảo, vật đánh được, boss tìm thấy
+        local posI = key and ISL[key]
+        if posI and os.clock() - (HS.waitedSince["snap" .. id] or 0) > 5 then
+            HS.waitedSince["snap" .. id] = os.clock()
+            pcall(function()
+                local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                local lines = {}
+                lines[#lines + 1] = ("[săn boss/chi tiết] %s ở %s: trạng thái=%s còn=%s | tôi ở %s, cách đảo %s | boss tìm thấy=%s (điểm %s)"):format(
+                    tostring(h.Boss), tostring(key), st, tostring(left and math.floor(left)),
+                    r and ("(%d,%d,%d)"):format(r.Position.X, r.Position.Y, r.Position.Z) or "?",
+                    r and math.floor((r.Position - posI).Magnitude) or "?",
+                    boss and boss:GetFullName() or "không", tostring(score))
+                -- các trường khác của gợi ý boss
+                local hk = {}
+                for k2, v2 in pairs(h) do
+                    hk[#hk + 1] = tostring(k2) .. "=" .. deepDump(v2)
+                end
+                lines[#lines + 1] = "   gợi ý: " .. table.concat(hk, ", ")
+                -- quái quanh đảo
+                local mobs = {}
+                for _, root in ipairs({ workspace:FindFirstChild("Enemies"), RS }) do
+                    for _, m in ipairs(root and root:GetChildren() or {}) do
+                        local hr = m:IsA("Model") and m:FindFirstChild("HumanoidRootPart")
+                        if hr and (hr.Position - posI).Magnitude < 800 then
+                            local hum = m:FindFirstChildOfClass("Humanoid")
+                            mobs[#mobs + 1] = ("%s%s[%s hp=%s%s]"):format(root == RS and "RS:" or "", m.Name,
+                                math.floor((hr.Position - posI).Magnitude), hum and math.floor(hum.Health) or "?",
+                                m:GetAttribute("LocalEnemy") and (" của " .. tostring(m:GetAttribute("LocalEnemy"))) or "")
+                        end
+                    end
+                end
+                lines[#lines + 1] = "   quái gần đảo (" .. #mobs .. "): " .. table.concat(mobs, ", ", 1, math.min(#mobs, 25))
+                -- vật đánh được gần đảo
+                local hits = {}
+                for _, d in ipairs(CS:GetTagged("M1HitRegistry")) do
+                    local okP, pp = pcall(function()
+                        return d:IsA("Model") and d:GetPivot().Position or d.Position
+                    end)
+                    if okP and (pp - posI).Magnitude < 600 and not d:FindFirstAncestor("FishmenBubbles") then
+                        local at = {}
+                        for k3, v3 in pairs(d:GetAttributes()) do
+                            at[#at + 1] = k3 .. "=" .. tostring(v3)
+                        end
+                        hits[#hits + 1] = d:GetFullName() .. "{" .. table.concat(at, ";") .. "}"
+                    end
+                end
+                lines[#lines + 1] = "   vật đánh được gần đảo (" .. #hits .. "): " .. table.concat(hits, " | ", 1, math.min(#hits, 15))
+                local trig = bossTrigger(posI)
+                lines[#lines + 1] = "   vật kích hoạt đã biết: " .. (trig and trig:GetFullName() or "không có")
+                for _, l in ipairs(lines) do
+                    rlog(l)
+                end
+            end)
+        end
+        -- Lever Jailbreak (Warden): cần gạt đang bật = Warden còn miễn sát thương -> gạt cần TRƯỚC, chưa đánh
+        -- (log 18:00: đánh Warden 15s không mất máu rồi mới gạt 1 lần, người khác đã giải xong trước)
+        if key == "Prison" and BOSS_UNLOCK["Prison"] then
+            local lv = MEV["Lever Jailbreak"] and MEV["Lever Jailbreak"].SetActive
+            if lv and lv.args[1] == true and bossWanted(key, "Warden") then
+                if HS.waitedSince.leverLogged ~= lv.t then
+                    HS.waitedSince.leverLogged = lv.t
+                    rlog("[săn boss] cần gạt nhà tù đang bật -> giải mã cần gạt trước (Warden còn miễn sát thương)")
+                end
+                local okL, errL = pcall(BOSS_UNLOCK["Prison"])
+                if not okL then
+                    rlog("[săn boss] Lever Jailbreak lỗi: " .. tostring(errL))
+                end
+                task.wait(0.3)
+                return true
+            end
+        end
+        -- Echoes (Thunder God): chuông đang sáng = boss còn miễn sát thương -> CHỈ làm nhịp chuông, chưa đánh boss
+        -- (log 13:00: đánh boss 15s không mất máu rồi lại chạy sang đền tìm mây đen, chỉ gõ chuông 1 lần)
+        if key == "SkyArea2" then
+            local ee = MEV["Echoes Through the Clouds"] or {}
+            if ee.Glow and ee.Glow.args[1] == true and bossWanted(key, "Thunder God") then
+                if HS.waitedSince.echoLogged ~= ee.Glow.t then
+                    HS.waitedSince.echoLogged = ee.Glow.t
+                    rlog("[săn boss] chuông vàng đang sáng -> làm nhịp chuông trước (Thunder God còn miễn sát thương)")
+                end
+                HS.echoC.hunt = true
+                local okE, errE = pcall(STEP.echoStep, HS.echoC)
+                if not okE then
+                    rlog("[săn boss] Echoes lỗi: " .. tostring(errE))
+                end
+                return true
+            end
+        end
+        -- Chef's Kiss: lần trước Chef thức do người khác / bấm nhầm nấu -> giết xong mà bí mật vẫn 0.
+        -- Nồi bật (SetActive=true) thì TỰ bỏ nguyên liệu + bấm Nấu ăn trước, rồi mới đánh Chef.
+        if key == "Pirate Village" then
+            local saC = MEV["Chef's Kiss"] and MEV["Chef's Kiss"].SetActive
+            HS.bossPrep.chef = HS.bossPrep.chef or {}
+            local cp = HS.bossPrep.chef
+            if saC and cp.saT ~= saC.t then
+                cp.saT = saC.t
+                cp.cookTry = 0
+            end
+            if saC and saC.args[1] == true and (not cp.missing or not getgenv().KairoChefMissing) and os.clock() - (cp.cookedAt or -999) > 120 and (cp.cookTry or 0) < 6 then
+                cp.cookTry = (cp.cookTry or 0) + 1
+                rlog("[săn boss] Chef's Kiss: nồi đang bật -> tự nấu món trước rồi mới đánh Chef (lần " .. cp.cookTry .. ")")
+                HANDLERS.chef(cp)
+                return true
+            end
+        end
+        local bossNear = false
+        pcall(function()
+            local ip = key and ISL[key]
+            bossNear = boss and ip and (boss:GetPivot().Position - ip).Magnitude < 1200 or false
+        end)
+        -- boss còn đầy máu mà quanh đảo có vật kích hoạt (khe nứt, đá...) -> boss đang miễn sát thương, phá vật kích hoạt trước
+        -- đánh boss trước; chỉ khi đánh mãi không mất máu (boss miễn sát thương) mới đi phá vật kích hoạt ~25 giây rồi thử lại
+        if boss and (score >= 2 or st ~= "Dormant" or bossNear) then
+            local hmB = boss:FindFirstChildOfClass("Humanoid")
+            -- Cyborg: còn dây điện đứt mà boss đầy máu = chắc chắn đang miễn sát thương -> sửa dây NGAY, không đánh thử 15 giây
+            if hmB and hmB.Health >= hmB.MaxHealth * 0.999 and st ~= "Dormant" then
+                local left = 0
+                for _, d in ipairs(CS:GetTagged("M1HitRegistry")) do
+                    if d:IsA("BasePart") and d:GetAttribute("FountainWireRole") == "Broken" and (hitTried[d] or 0) < 2 then
+                        left += 1
+                    end
+                end
+                if left > 0 then
+                    if not HS.BOSS_IMMUNE[boss] or os.clock() - HS.BOSS_IMMUNE[boss] > 20 then
+                        rlog(("  [săn boss] còn %d dây điện đứt -> boss đang miễn sát thương, sửa hết dây trước"):format(left))
+                    end
+                    HS.BOSS_IMMUNE[boss] = os.clock()
+                end
+            end
+            -- người chơi: boss nào cũng phải giải minigame trước mới đánh được -> boss vừa thức mà còn đầy máu:
+            -- vào thẳng chế độ giải minigame, không đánh thử 15 giây cho phí thời gian
+            if hmB and hmB.Health >= hmB.MaxHealth * 0.999 and st ~= "Dormant" and not HS.BOSS_IMMUNE[boss] then
+                HS.BOSS_IMMUNE[boss] = os.clock()
+                rlog(("  [săn boss] %s đã thức, còn đầy máu -> giải minigame trước rồi mới đánh"):format(boss.Name))
+            end
+            local immuneAt = HS.BOSS_IMMUNE[boss]
+            -- boss có minigame riêng (cần gạt, đại bác, chuông, nồi) cần nhiều thời gian hơn: 70 giây thay vì 25
+            local win = (key and (BOSS_UNLOCK[key] or tostring(key):lower():find("sky"))) and 70 or 25
+            if immuneAt and os.clock() - immuneAt < win and hmB and hmB.Health >= hmB.MaxHealth * 0.999 then
+                -- boss miễn sát thương: tin đồn của NPC gợi ý một vật ẩn trên đảo -> thử mọi nút tương tác / vật bấm quanh đảo
+                -- 1) vật kích hoạt đã biết của bí mật boss (dây điện đứt Cyborg, đá băng...) quanh BOSS và quanh đảo
+                local bp = boss:FindFirstChild("HumanoidRootPart") and boss.HumanoidRootPart.Position
+                -- 0) minigame riêng của boss này (cần gạt Warden, chuông Lightning God, nồi Chef, Haki Yeti)
+                if bossUnlock(key, bp) then
+                    return true
+                end
+                local x = (bp and bossTrigger(bp)) or (posI and bossTrigger(posI))
+                if not HS.LOGGED_WIRES[boss] then
+                    HS.LOGGED_WIRES[boss] = true
+                    local nB, nT = 0, 0
+                    local nodes = workspace:FindFirstChild("_WorldOrigin") and workspace._WorldOrigin:FindFirstChild("FountainWireNodes")
+                    for _, d in ipairs(nodes and nodes:GetDescendants() or {}) do
+                        if d:IsA("BasePart") and d:GetAttribute("FountainWireRole") == "Broken" then
+                            nB += 1
+                            if CS:HasTag(d, "M1HitRegistry") then
+                                nT += 1
+                            end
+                        end
+                    end
+                    rlog(("  [săn boss] vật kích hoạt gần boss: %s | dây điện đứt: %d (%d cái đánh được)"):format(
+                        x and x:GetFullName() or "không có", nB, nT))
+                end
+                -- 2) vật "đánh được" của game quanh boss/đảo (khe nứt núi lửa VolcanoFissureHit của Magma Admiral...)
+                x = x or (bp and findHittable(bp)) or (posI and findHittable(posI))
+                if x and x.Parent and x.Parent.Name == "FishmenBubbles" then
+                    x = nil
+                end
+                -- 3) vẫn chưa có (và boss đã thức): thử nút / vật bấm / vật lấp lánh ẩn
+                if not x and posI and st ~= "Dormant" and huntHiddenTrigger(bp or posI, boss) then
+                    return true
+                end
+                if x and x.Parent and x.Parent.Name == "FishmenBubbles" then
+                    x = nil -- bong bóng trôi của thành phố dưới nước, không liên quan boss
+                end
+                if x then
+                    if hitTried[x] == nil then
+                        rlog("  [săn boss] boss còn đầy máu -> phá vật kích hoạt trước: " .. x:GetFullName())
+                    end
+                    if x:GetAttribute("FountainWireRole") == "Broken" then
+                        -- sửa dây: chỉ cần chạm 1 cú rồi qua sợi khác ngay (không đứng đánh 3 giây)
+                        hitTried[x] = (hitTried[x] or 0) + 1
+                        hitThing(x, 1.2, nil, function()
+                            return Settings[T_AUTO]
+                        end)
+                        return true
+                    end
+                    hitTried[x] = (hitTried[x] or 0) + 1
+                    hitThing(x, 3, nil, function()
+                        return Settings[T_AUTO]
+                    end)
+                    return true
+                end
+            end
+        end
+        if boss and (score >= 2 or st ~= "Dormant" or bossNear) then
+            getgenv().KairoSecretsHunting = true
+            getgenv().KairoHuntWhy = "đánh boss " .. tostring(boss.Name)
+        getgenv().KairoHuntUntil = os.clock() + 4
+            pcall(function()
+                local h0 = LP.Character.Humanoid
+                if h0.SeatPart then
+                    h0.Sit = false
+                    h0.Jump = true -- rời đại bác / ghế trước khi đánh boss
+                end
+            end)
+            local hum0 = boss:FindFirstChildOfClass("Humanoid")
+            rlog(("[săn boss] đánh %s (trạng thái %s) máu %s/%s"):format(boss:GetFullName(), st,
+                tostring(hum0 and math.floor(hum0.Health)), tostring(hum0 and math.floor(hum0.MaxHealth))))
+            StackFarm = false
+            StackFarmOther = false
+            KairoOwner(T_AUTO)
+            status((vi() and "Đánh boss Awakened: " or "Fighting Awakened boss: ") .. boss.Name)
+            local tF = os.clock()
+            local watcher = task.spawn(function()
+                while boss and boss.Parent do
+                    task.wait(5)
+                    local hm = boss:FindFirstChildOfClass("Humanoid")
+                    local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                    local bh = boss:FindFirstChild("HumanoidRootPart")
+                    rlog(("  [săn boss] đang đánh: máu boss %s, cách boss %s, vũ khí %s"):format(
+                        tostring(hm and math.floor(hm.Health)),
+                        (r and bh) and math.floor((r.Position - bh.Position).Magnitude) or "?",
+                        tostring(LP.Character and LP.Character:FindFirstChildOfClass("Tool") and LP.Character:FindFirstChildOfClass("Tool").Name)))
+                end
+            end)
+            -- đã từng thấy boss miễn sát thương: chỉ đánh thử 6 giây để kiểm tra minigame xong chưa (boss mất máu thì đánh tới chết)
+            local fr, frWhy = fight(boss, HS.BOSS_IMMUNE[boss] and 6 or 15)
+            pcall(task.cancel, watcher)
+            if fr == "minigame" then
+                rlog(("  [săn boss] minigame %s vừa bật -> ngừng đánh, đi giải minigame ngay"):format(tostring(frWhy)))
+                HS.BOSS_IMMUNE[boss] = os.clock()
+            end
+            if fr == "noprogress" and IsMobAlive(boss) then
+                HS.BOSS_IMMUNE[boss] = os.clock()
+                rlog("  [săn boss] đánh thử mà boss không mất máu -> minigame chưa xong, quay lại giải tiếp")
+            end
+            if not IsMobAlive(boss) then
+                STICKY = nil
+                -- log 06:00:44: Chef chết rồi mà phần "mất gợi ý -> săn tiếp 15 phút" vẫn bật lại, bay lơ lửng 90 giây -> quên lượt này
+                HS.waitedSince.lastWant = nil
+            end
+            rlog(("[săn boss] dừng đánh sau %ds: boss còn sống=%s, còn trong game=%s"):format(
+                math.floor(os.clock() - tF), tostring(IsMobAlive(boss)), tostring(boss.Parent ~= nil)))
+            HS.waitedSince[id] = nil
+            getProg(true)
+            getHint(true)
+            return true
+        end
+        local pos = key and ISL[key]
+        if not pos then
+            return engineOwns()
+        end
+        -- đã thức mà mãi không thấy boss (bị người khác đánh xong): bỏ qua lượt này
+        if st == "Armed" or st == "Triggered" then
+            HS.waitedSince[id] = HS.waitedSince[id] or os.clock()
+            if os.clock() - HS.waitedSince[id] > 90 then
+                rlog("[săn boss] đã thức 90 giây mà không thấy boss -> bỏ lượt này 5 phút")
+                HS.skipUntil[id] = os.clock() + 300
+                HS.waitedSince[id] = nil
+                return engineOwns()
+            end
+        end
+        getgenv().KairoSecretsHunting = true
+        getgenv().KairoHuntUntil = os.clock() + 4
+        getgenv().KairoHuntWhy = ("chờ/chuẩn bị boss %s (%s, còn %s giây)"):format(tostring(id), tostring(st), tostring(left and math.floor(left)))
+        -- boss chỉ nhận sát thương với người đã nghe "tin đồn" (Rumor) từ NPC nhiệm vụ của đảo:
+        -- còn nhiều thời gian thì bay tới NPC đó nói chuyện một lần cho mỗi lượt boss
+        if st == "Dormant" and (left or 0) > 50 and not RUMOR_DONE[id] then
+            RUMOR_DONE[id] = true
+            pcall(function()
+                local G = require(RS.GuideModule)
+                local bestE, bd
+                for _, e in pairs(G.Data.NPCList) do
+                    if type(e) == "table" and typeof(e.Position) == "Vector3" and e.InternalQuestName then
+                        local d = (e.Position - pos).Magnitude
+                        if not bd or d < bd then
+                            bestE, bd = e, d
+                        end
+                    end
+                end
+                if bestE and bd < 1500 then
+                    rlog(("[săn boss] nghe tin đồn về %s: bay tới %s (%s)"):format(tostring(h.Boss), tostring(bestE.NPCName), bestE.InternalQuestName))
+                    local t0 = os.clock()
+                    while os.clock() - t0 < 40 do
+                        local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+                        if r and (r.Position - bestE.Position).Magnitude < 15 then
+                            break
+                        end
+                        toTarget(CFrame.new(bestE.Position + Vector3.new(0, 3, 4)))
+                        task.wait(0.2)
+                    end
+                    local res = KairoNetInvoke("RF/BonusMomentsGuide", "InteractQuestGiver", bestE.InternalQuestName)
+                    rlog("  [săn boss] NPC trả lời: " .. deepDump(res))
+                    task.wait(1.5)
+                    pcall(function()
+                        require(RS.DialogueController).close()
+                    end)
+                end
+            end)
+            return true
+        end
+        if not HS.waitedSince["log" .. id] then
+            HS.waitedSince["log" .. id] = true
+            rlog(("[săn boss] bay tới %s chờ %s (trạng thái %s, còn %s giây)"):format(tostring(key), tostring(h.Boss), st, tostring(left and math.floor(left))))
+        end
+        StackFarm = false
+        StackFarmOther = false
+        KairoOwner(T_AUTO)
+        local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if hrp and (hrp.Position - pos).Magnitude > 60 then
+            toTarget(CFrame.new(pos + Vector3.new(0, 5, 0)))
+        elseif key == "Pirate Village" and (st ~= "Dormant" or (left or 999) <= 20) and not (HS.bossPrep.chef and HS.bossPrep.chef.missing and getgenv().KairoChefMissing) then
+            -- Chef's Kiss: boss đầu bếp thức khi nấu xong món theo công thức trong nồi
+            HS.bossPrep.chef = HS.bossPrep.chef or {}
+            -- (không dùng khóa "logged": invokeLog dùng c.logged làm bảng -> lỗi "index boolean with 'OpenCauldron'")
+            if not HS.bossPrep.chef.announced then
+                HS.bossPrep.chef.announced = true
+                rlog("[săn boss] Pirate Village: nấu món trong nồi (Chef's Kiss) để gọi boss")
+            end
+            HANDLERS.chef(HS.bossPrep.chef)
+        elseif (BOSS_UNLOCK[key] or tostring(key):lower():find("sky")) and (left or 999) <= 300 and bossUnlock(key, pos) then
+            -- minigame mở khóa boss (vỏ trai Fishman, cần gạt Warden, chuông, đại bác...) làm luôn trong lúc chờ boss thức
+            if HS.waitedSince["ul" .. id] ~= st then
+                HS.waitedSince["ul" .. id] = st
+                rlog(("  [săn boss] %s: làm minigame mở khóa boss trong lúc chờ (trạng thái %s)"):format(tostring(key), st))
+            end
+        elseif bossTrigger(pos) then
+            -- Frozen Defense: đập vỡ các tảng đá băng (iceRock) -> đuốc sáng -> Yeti thức
+            local x = bossTrigger(pos)
+            if HS.waitedSince["st" .. id] ~= st then
+                HS.waitedSince["st" .. id] = st
+                rlog(("  [săn boss] trạng thái %s, đập vật kích hoạt %s"):format(st, x:GetFullName()))
+            end
+            hitTried[x] = (hitTried[x] or 0) + 1
+            standAndHit(x.Position, 6, 4, nil, function()
+                return Settings[T_AUTO]
+            end, x.Position.Y)
+        elseif st ~= "Dormant" and findHittable(pos) then
+            -- nhiều boss chỉ thức khi người chơi đánh vật kích hoạt (cây chuối, đá băng, dây điện, khe nứt...)
+            local x = findHittable(pos)
+            hitTried[x] = (hitTried[x] or 0) + 1
+            rlog("  [săn boss] đánh vật kích hoạt: " .. x:GetFullName())
+            hitThing(x, 4, nil, function()
+                return Settings[T_AUTO]
+            end)
+        else
+            -- đang chờ: đứng yên một chỗ cố định trên đảo (trước đây không giữ nên nhân vật rơi xuống rồi lại bay lên -> giật)
+            toTarget(CFrame.new(pos + Vector3.new(0, 5, 0)))
+        end
+        if vi() then
+            status(("Chờ %s thức ở %s (%s)"):format(tostring(h.Boss), islName(key), left and (math.floor(left) .. "s") or st))
+        else
+            status(("Waiting for %s at %s (%s)"):format(tostring(h.Boss), islName(key), left and (math.floor(left) .. "s") or st))
+        end
+        return true
+    end
+
+    -- ===================== giao diện =====================
+    do -- khối riêng: biến giao diện không chiếm chỗ biến của cả hàm (Delta: giới hạn 200 biến cục bộ)
+    local P = Main.CreatePage({ Page_Name = "Island Secrets", Page_Title = "Island Secrets" })
+
+    -- 1. Tiến độ
+    local sP = P.CreateSection("Secret Progress")
+    local lSum = sP.CreateLabel({ Title = "..." })
+    local lIsl = {}
+    for _, k in ipairs(ISL_ORDER) do
+        lIsl[k] = sP.CreateLabel({ Title = k })
+    end
+    local lOther = sP.CreateLabel({ Title = "" })
+
+    -- 2. Boss Awakened
+    local sB = P.CreateSection("Awakened Boss")
+    local lHint = sB.CreateLabel({ Title = "..." })
+    local lBossDone = sB.CreateLabel({ Title = "..." })
+    local lBossTodo = sB.CreateLabel({ Title = "..." })
+    sB.CreateToggle({ Title = T_AUTO, Desc = nil, Default = Settings[T_AUTO] or false }, function(v)
+        SaveSettings(T_AUTO, v)
+        if v then
+            getHint(true)
+        end
+    end)
+    sB.CreateToggle({ Title = T_DONE, Desc = nil, Default = Settings[T_DONE] or false }, function(v)
+        SaveSettings(T_DONE, v)
+    end)
+    sB.CreateToggle({ Title = T_HOP, Desc = nil, Default = Settings[T_HOP] or false }, function(v)
+        SaveSettings(T_HOP, v)
+        if v then
+            SaveSettings("Auto Load Script", true)
+        end
+    end)
+    sB.CreateLabel({
+        Title = "Needs Sea 1. Kairo flies to the island before the boss wakes, solves its minigame, then fights it. Normal farming resumes in between.",
+    })
+
+    -- 3. Bay tới bí mật chưa xong
+    local sG = P.CreateSection("Go To Secret")
+    local lRumor
+    local entries = {} -- [nhãn] = { island, name, addr }
+    local dd = sG.CreateDropdown({ Title = "Unfinished Secret", List = {}, Search = true, Selected = false }, function(v)
+        local e = entries[v]
+        if not e or not lRumor then
+            return
+        end
+        loadDefs()
+        local d = DEF and DEF[e.addr]
+        local r = d and d.rumor
+        local txt
+        if type(r) == "table" and #r > 0 then
+            txt = table.concat(r, " ")
+        else
+            txt = vi() and "(Vào Sea 1 để đọc gợi ý)" or "(Join Sea 1 to read the hint)"
+        end
+        local tag = ""
+        if isAwakened(e.addr, e.name) then
+            tag = vi() and "  [Boss Awakened: dùng chức năng săn boss ở trên]" or "  [Awakened boss: use the boss hunter above]"
+        end
+        lRumor.SetText((vi() and "Gợi ý: " or "Hint: ") .. txt .. tag)
+    end)
+    lRumor = sG.CreateLabel({ Title = "..." })
+    sG.CreateButton({ Title = "Fly To This Secret's Island" }, function()
+        local e = entries[dd.GetValue and dd.GetValue() or ""]
+        if not e then
+            _mM.CreateNoti({ Title = "Kairo Hub", Desc = vi() and "Chọn một bí mật trước" or "Pick a secret first", ShowTime = 4 })
+            return
+        end
+        if not isSea1() then
+            _mM.CreateNoti({ Title = "Kairo Hub", Desc = vi() and "Cần ở Sea 1" or "You need to be in Sea 1", ShowTime = 4 })
+            return
+        end
+        local pos = ISL[e.island]
+        if pos then
+            getgenv().KairoSecretGoto = { pos = pos + Vector3.new(0, 5, 0), t = os.clock(), label = islName(e.island) }
+        end
+    end)
+    sG.CreateButton({ Title = "Travel To Sea 1" }, function()
+        pcall(function()
+            RS.Remotes.CommF_:InvokeServer("TravelMain")
+        end)
+    end)
+    sG.CreateButton({ Title = "Refresh Secret Progress" }, function()
+        task.spawn(function()
+            getProg(true)
+            getHint(true)
+        end)
+    end)
+
+
+    -- 4. Tự làm tất cả bí mật
+    local sA = P.CreateSection("Auto All Secrets")
+    local lA = sA.CreateLabel({ Title = "..." })
+    sA.CreateToggle({ Title = T_FULL, Desc = nil, Default = Settings[T_FULL] or false }, function(v)
+        SaveSettings(T_FULL, v)
+        if not v then
+            skipNow = true
+        end
+    end)
+    sA.CreateButton({ Title = "Skip Current Secret" }, function()
+        rlog("  (nút Skip Current Secret được bấm)")
+        if CUR then
+            cooldown[CUR.name] = os.clock() + 600
+        end
+        skipNow = true
+    end)
+    sA.CreateButton({ Title = "Claim Secret Levels Now" }, function()
+        if not isSea1() then
+            _mM.CreateNoti({ Title = "Kairo Hub", Desc = vi() and "Cần ở Sea 1" or "You need to be in Sea 1", ShowTime = 4 })
+            return
+        end
+        task.spawn(function()
+            local tgt = HS.REWARD_TARGET or HS.CAPTAIN_POS
+            local qn = (HS.REWARD_TARGET and questNameAt(HS.REWARD_TARGET)) or "TravelDressrosa"
+            getgenv().KairoSecretGoto = { pos = tgt + Vector3.new(0, 3, 5), t = os.clock(), label = qn }
+            local t0 = os.clock()
+            while getgenv().KairoSecretGoto and os.clock() - t0 < 150 do
+                task.wait(0.5)
+            end
+            local lv0 = levelInfo()
+            local res = KairoNetInvoke("RF/BonusMomentsGuide", "InteractQuestGiver", qn)
+            task.wait(4)
+            local lv1, cap = levelInfo()
+            rlog(("=== NHẬN CẤP (nút): %s -> %s (tối đa %s) phản hồi=%s"):format(tostring(lv0), tostring(lv1), tostring(cap), tostring(res)))
+            _mM.CreateNoti({
+                Title = "Kairo Hub",
+                Desc = (vi() and "Cấp: %s -> %s (tối đa %s)" or "Level: %s -> %s (cap %s)"):format(tostring(lv0), tostring(lv1), tostring(cap)),
+                ShowTime = 6,
+            })
+        end)
+    end)
+    sA.CreateButton({ Title = "Save Secrets Run Log" }, function()
+        saveLog()
+        _mM.CreateNoti({ Title = "Kairo Hub", Desc = "Kairo Hub/secrets_run.txt", ShowTime = 4 })
+    end)
+    task.spawn(function()
+        while P do
+            pcall(function()
+                if CUR then
+                    lA.SetText(
+                        (vi() and "Đang làm: %s (%s)  •  %s  •  %ds" or "Working on: %s (%s)  •  %s  •  %ds"):format(
+                            CUR.name,
+                            islName(CUR.island),
+                            CUR.note or "",
+                            math.floor(os.clock() - CUR.started)
+                        )
+                    )
+                elseif Settings[T_FULL] then
+                    lA.SetText(
+                        isSea1() and (vi() and "Không còn bí mật nào làm được lúc này (đang chờ lượt sau)" or "Nothing doable right now (waiting)")
+                            or (vi() and "Cần ở Sea 1" or "Needs Sea 1")
+                    )
+                else
+                    lA.SetText(vi() and "Đang tắt" or "Off")
+                end
+            end)
+            task.wait(1)
+        end
+    end)
+    -- ---------- cập nhật giao diện ----------
+    local function refreshProgress()
+        local p = getProg()
+        loadDefs()
+        if not p then
+            lSum.SetText(vi() and "Chưa đọc được tiến độ từ server" or "Could not read progress from the server")
+            return
+        end
+        local byIsl, total, done = {}, 0, 0
+        local list = {}
+        entries = {}
+        for addr, ok in pairs(p) do
+            local _, isl, name = parseAddr(addr)
+            if isl then
+                byIsl[isl] = byIsl[isl] or { done = {}, todo = {} }
+                total += 1
+                if ok then
+                    done += 1
+                    table.insert(byIsl[isl].done, name)
+                else
+                    local nm = name .. (isAwakened(addr, name) and " (boss)" or "")
+                    table.insert(byIsl[isl].todo, nm)
+                    local lbl = islName(isl) .. "  •  " .. name
+                    entries[lbl] = { island = isl, name = name, addr = addr }
+                    table.insert(list, lbl)
+                end
+            end
+        end
+        table.sort(list)
+        local cap = LP:GetAttribute("LevelCap")
+        if vi() then
+            lSum.SetText(
+                ("Đã xong %d/%d bí mật  •  Cấp tối đa hiện tại: %s  •  Mỗi bí mật +5 cấp, xong hết = 3000"):format(done, total, tostring(cap or "?"))
+            )
+        else
+            lSum.SetText(
+                ("Done %d/%d secrets  •  Current level cap: %s  •  +5 per secret, all done = 3000"):format(done, total, tostring(cap or "?"))
+            )
+        end
+        local shown = {}
+        for _, k in ipairs(ISL_ORDER) do
+            shown[k] = true
+            local b = byIsl[k]
+            if b then
+                table.sort(b.done)
+                table.sort(b.todo)
+                local n = #b.done + #b.todo
+                local line = ("%s  %d/%d"):format(islName(k), #b.done, n)
+                if #b.todo > 0 then
+                    line = line .. (vi() and "  —  Chưa: " or "  —  To do: ") .. table.concat(b.todo, ", ")
+                else
+                    line = line .. (vi() and "  —  Xong hết" or "  —  All done")
+                end
+                lIsl[k].SetText(line)
+            else
+                lIsl[k].SetText(islName(k) .. "  —  ?")
+            end
+        end
+        local extra = {}
+        for k, b in pairs(byIsl) do
+            if not shown[k] then
+                table.insert(extra, ("%s %d/%d"):format(k, #b.done, #b.done + #b.todo))
+            end
+        end
+        lOther.SetText(#extra > 0 and table.concat(extra, "  •  ") or "")
+        -- boss Awakened: cái nào đã hạ, cái nào chưa
+        local bDone, bTodo = {}, {}
+        for addr, ok in pairs(p) do
+            local _, isl, name = parseAddr(addr)
+            if name and isAwakened(addr, name) then
+                local key = resolveIsland(isl) or isl
+                local who = BOSS_OF[key] or "?"
+                local item = ("%s (%s, %s)"):format(who, islName(key), name)
+                table.insert(ok == true and bDone or bTodo, item)
+            end
+        end
+        table.sort(bDone)
+        table.sort(bTodo)
+        local nB = #bDone + #bTodo
+        if vi() then
+            lBossDone.SetText(("Boss đã hạ %d/%d: %s"):format(#bDone, nB, #bDone > 0 and table.concat(bDone, ", ") or "chưa có"))
+            lBossTodo.SetText(("Boss chưa hạ: %s"):format(#bTodo > 0 and table.concat(bTodo, ", ") or "đã hạ hết"))
+        else
+            lBossDone.SetText(("Bosses defeated %d/%d: %s"):format(#bDone, nB, #bDone > 0 and table.concat(bDone, ", ") or "none yet"))
+            lBossTodo.SetText(("Bosses left: %s"):format(#bTodo > 0 and table.concat(bTodo, ", ") or "all defeated"))
+        end
+        pcall(dd.Refresh, list)
+    end
+    local STATE_VI = {
+        Dormant = "đang ngủ",
+        Arming = "sắp thức",
+        Armed = "đã thức",
+        Triggered = "đang chiến đấu",
+        Deferred = "đang chờ (đảo có trận khác)",
+    }
+    local function refreshHint()
+        local h = HINT
+        if not h then
+            lHint.SetText(vi() and "Hiện không có boss Awakened nào sắp thức" or "No Awakened boss is stirring right now")
+            return
+        end
+        local key = resolveIsland(h.Island)
+        rememberBoss(key, h.Boss)
+        local left = secondsLeft(h)
+        local t = left and ("%d:%02d"):format(math.floor(left / 60), math.floor(left % 60)) or "?"
+        local need = key and bossWanted(key, h.Boss)
+        if vi() then
+            lHint.SetText(
+                ("Boss kế tiếp: %s ở %s  •  còn %s  •  %s%s"):format(
+                    tostring(h.Boss),
+                    key and islName(key) or tostring(h.Island),
+                    t,
+                    STATE_VI[h.State] or tostring(h.State),
+                    need and "" or "  •  (bí mật này đã xong, bỏ qua)"
+                )
+            )
+        else
+            lHint.SetText(
+                ("Next boss: %s on %s  •  in %s  •  %s%s"):format(
+                    tostring(h.Boss),
+                    key and islName(key) or tostring(h.Island),
+                    t,
+                    tostring(h.State),
+                    need and "" or "  •  (secret already done, skipped)"
+                )
+            )
+        end
+    end
+    task.spawn(function()
+        local n = 0
+        while P do
+            pcall(function()
+                if n % 15 == 0 then
+                    refreshProgress()
+                end
+                getHint() -- tự giới hạn: hỏi server tối đa mỗi 4-10 giây
+                refreshHint()
+            end)
+            n += 1
+            task.wait(2)
+        end
+    end)
+    end
+end
+local _okSec, _errSec = pcall(_kairoSecrets)
+if not _okSec then
+    warn("[KairoSecrets] " .. tostring(_errSec))
+end
 end
 getgenv().__BF_LOADED = true
