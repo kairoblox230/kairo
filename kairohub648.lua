@@ -28647,10 +28647,15 @@ local _kairoSecrets = function()
             end
             local OD = getgenv().KairoOpenNpcDialogue
             local P = getgenv().KairoPressDialogueOption
+            -- log 18:12:04: vừa mở hội thoại thì bộ tự đóng hội thoại đóng mất sau 1 giây -> giữ hội thoại mở trong lúc chọn
+            getgenv().KairoHoldDialogue = os.clock() + 30
             local opened = OD and OD(c, "Mad Scientist")
             local got, done = {}, false
-            if opened then
-                for _ = 1, 10 do
+            -- video 18:18: khung "Nhà Khoa Học Điên" (Nói Chuyện / Bỏ qua) đã hiện mà Kairo báo "chưa mở" và không bấm gì
+            -- -> luôn thử bấm lựa chọn, không phụ thuộc kết quả kiểm tra "đã mở"
+            do
+                for _ = 1, 14 do
+                    getgenv().KairoHoldDialogue = os.clock() + 5
                     local words = { "nóichuyện", "talk" }
                     for _, w in ipairs(want) do
                         words[#words + 1] = w
@@ -28669,7 +28674,11 @@ local _kairoSecrets = function()
                         end
                         task.wait(1.2)
                     else
-                        task.wait(0.6)
+                        -- lời thoại nhiều trang: bấm sang trang để hiện lựa chọn
+                        pcall(function()
+                            P({}, nil, "PageButton")
+                        end)
+                        task.wait(0.7)
                     end
                 end
                 local DT = getgenv().KairoDialogueText
@@ -28679,16 +28688,19 @@ local _kairoSecrets = function()
             rlog(("  Electric: %s - mở hội thoại=%s, đã chọn: %s -> %s"):format(tag, tostring(opened),
                 #got > 0 and table.concat(got, " > ") or "không có", done and "XONG" or "chưa thấy lựa chọn"))
             task.wait(1.5)
+            getgenv().KairoHoldDialogue = nil
             pcall(function()
                 require(RS.DialogueController).close()
             end)
             return done
         end
         if not c.accepted then
-            c.accepted = true
-            -- nhận việc trước (kể cả khi đã có sẵn Lightning Bolt trong kho), rồi mới nộp
+            -- nhận việc trước (kể cả khi đã có sẵn Lightning Bolt trong kho), rồi mới nộp; chưa chọn được thì thử lại (tối đa 3 lần)
             c.note = vi() and "nhận việc từ Mad Scientist" or "accepting from Mad Scientist"
-            scientistTalk({ "i'llgetyouone", "getyouone", "tôisẽlấy", "đểtôi" }, "nhận việc")
+            c.acceptTries = (c.acceptTries or 0) + 1
+            if scientistTalk({ "i'llgetyouone", "getyouone", "tôisẽlấy", "đểtôi" }, "nhận việc") or c.acceptTries >= 3 then
+                c.accepted = true
+            end
             return true
         end
         local caught = haveBolt or heldPiece() or getgenv().KairoElectricCaught
@@ -33048,6 +33060,32 @@ local _kairoSecrets = function()
                         prompts[#prompts + 1] = d
                     end
                 end
+            end
+            -- log 18:10/18:16: NPC phát thưởng là Parlus, không có ProximityPrompt (chỉ có chữ "Interact" trên đầu)
+            -- -> mở hội thoại như người chơi rồi chọn Nói chuyện / lựa chọn về cấp, phần thưởng
+            if #prompts == 0 and lastNearNpc then
+                local OD = getgenv().KairoOpenNpcDialogue
+                getgenv().KairoHoldDialogue = os.clock() + 15
+                local opened = OD and OD({}, lastNearNpc)
+                local picks = {}
+                for _ = 1, 10 do
+                    task.wait(0.7)
+                    getgenv().KairoHoldDialogue = os.clock() + 4
+                    local P = getgenv().KairoPressDialogueOption
+                    local picked = P and P({ "nóichuyện", "talk", "secret", "bí mật", "level", "cấp", "reward", "thưởng", "claim", "nhận" },
+                        { "shop", "cửa hàng", "mua", "buy", "rời", "leave", "bye", "tạm biệt", "bỏqua" })
+                    if picked then
+                        picks[#picks + 1] = tostring(picked)
+                    elseif P then
+                        P({}, nil, "PageButton")
+                    end
+                    if (levelInfo()) ~= lv0 then
+                        break
+                    end
+                end
+                getgenv().KairoHoldDialogue = nil
+                rlog(("  mở hội thoại %s để nhận cấp: mở=%s, đã chọn: %s, cấp %s -> %s"):format(lastNearNpc, tostring(opened),
+                    #picks > 0 and table.concat(picks, " > ") or "không có", tostring(lv0), tostring((levelInfo()))))
             end
             for _, pr in ipairs(prompts) do
                 rlog(("  bấm nút %s [%s] ở NPC phát thưởng"):format(pr.Parent:GetFullName(), pr.ActionText))
