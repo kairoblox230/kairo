@@ -26782,14 +26782,90 @@ local _kairoSecrets = function()
             return false
         end
         c.note = vi() and "kéo cờ" or "raising the flag"
-        if promptByText({ "Raise the Flag", "Flagpole" }) then
-            return true
+        -- vị trí cột cờ: nút "Raise the Flag" trong workspace.FortressFlag, không có thì lấy từ Setup
+        local pole
+        pcall(function()
+            local ff = workspace:FindFirstChild("FortressFlag")
+            local fp = ff and ff:FindFirstChild("FlagpolePrompt")
+            pole = fp and posOf(fp)
+        end)
+        if not pole and su and typeof(su[1]) == "CFrame" then
+            pole = su[1].Position
         end
-        if su and typeof(su[1]) == "CFrame" then
-            flyTo(su[1].Position + Vector3.new(0, 3, 0), 20)
-            return promptByText({ "Raise the Flag", "Flagpole" }) or true
+        if not pole then
+            return promptByText({ "Raise the Flag", "Flagpole" }) or false
         end
-        return false
+        -- đang kéo cờ thì pháo bắn xuống quanh cột (Shell: vị trí, thời gian rơi, bán kính).
+        -- bị trúng (Shelled) là văng ra xa, cờ tụt dần -> né vùng đỏ, đứng sát cột, cờ không lên nữa thì bấm lại
+        local function flat(v)
+            return Vector3.new(v.X, 0, v.Z)
+        end
+        c.shells = c.shells or {}
+        local t0 = os.clock()
+        local lastH, riseT, pressT, logT = nil, os.clock(), 0, 0
+        while os.clock() - t0 < 30 and Settings[T_FULL] and not skipNow do
+            local cpl = MEV[name] and MEV[name].Completed
+            if cpl and cpl.args[1] == true then
+                break
+            end
+            local se = MEV[name] and MEV[name].Shell
+            if se and se.n ~= c.shellN then
+                c.shellN = se.n
+                local sp = se.args[1]
+                if typeof(sp) == "Vector3" then
+                    local r = math.clamp(tonumber(se.args[3]) or 9, 4, 20)
+                    c.shells[#c.shells + 1] = { p = sp, r = r, till = se.t + (tonumber(se.args[2]) or 1.4) + 0.8 }
+                    local me = hrp()
+                    if me and (flat(me.Position) - flat(sp)).Magnitude < r + 4 then
+                        rlog(("  Flagpole: pháo rơi sát (%d,%d) bán kính %d -> né"):format(sp.X, sp.Z, r))
+                    end
+                end
+            end
+            local live = {}
+            for _, sh in ipairs(c.shells) do
+                if os.clock() < sh.till then
+                    live[#live + 1] = sh
+                end
+            end
+            c.shells = live
+            -- chọn chỗ đứng: gần cột nhất mà ngoài vùng pháo (cách mép vùng đỏ >= 4)
+            local best, bs
+            for _, rr in ipairs({ 0, 3, 6, 12, 18, 24 }) do
+                for k = 0, (rr == 0 and 0 or 11) do
+                    local a = k * math.pi / 6
+                    local pt = pole + Vector3.new(math.cos(a) * rr, 0, math.sin(a) * rr)
+                    local m = 99
+                    for _, sh in ipairs(live) do
+                        m = math.min(m, (flat(pt) - flat(sh.p)).Magnitude - sh.r)
+                    end
+                    local score = math.min(m, 4) * 10 - rr
+                    if not bs or score > bs then
+                        best, bs = pt, score
+                    end
+                end
+            end
+            toTarget(CFrame.new(best + Vector3.new(0, 3, 0)))
+            local h = MEV[name] and MEV[name].Hoist
+            local hv = h and tonumber(h.args[1])
+            if hv and lastH and hv > lastH + 1e-5 then
+                riseT = os.clock()
+            end
+            lastH = hv or lastH
+            local me = hrp()
+            local dPole = me and (flat(me.Position) - flat(pole)).Magnitude or 999
+            if os.clock() - riseT > 1.5 and os.clock() - pressT > 2.5 and dPole < 8 then
+                pressT = os.clock()
+                local ok = promptByText({ "Raise the Flag", "Flagpole" }, pole, 40)
+                rlog(("  Flagpole: cờ không lên (%.0f%%), đứng cách cột %.0fm -> bấm kéo cờ lại: %s"):format((hv or 0) * 100, dPole, tostring(ok)))
+            end
+            if os.clock() - logT > 5 then
+                logT = os.clock()
+                c.note = (vi() and "kéo cờ " or "raising the flag ") .. math.floor((hv or 0) * 100) .. "%"
+                rlog(("  Flagpole: cờ %.0f%%, cách cột %.0fm, pháo đang rơi %d"):format((hv or 0) * 100, dPole, #live))
+            end
+            task.wait(0.1)
+        end
+        return true
     end
 
     -- ===== Archaeologist's Tablet (Desert): đánh mỗi cột đá 3 lần =====
