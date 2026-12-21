@@ -28628,6 +28628,9 @@ local _kairoSecrets = function()
         -- cách làm đúng (video hướng dẫn): nói chuyện Mad Scientist -> "I'll get you one" (nhận việc)
         -- -> đánh đám mây đen trên đảo trời, nhặt Lightning Bolt -> về nói chuyện -> "Hand it over". KHÔNG cần học Electro.
         local function scientistTalk(want, tag)
+            -- giữ hội thoại ngay từ lúc bay tới: đến gần NPC là khung hội thoại tự hiện, trước đây bộ tự-đóng
+            -- đóng mất rồi Kairo mới mở lại (hiện -> mất -> hiện lại)
+            getgenv().KairoHoldDialogue = os.clock() + 60
             local npc
             pcall(function()
                 npc = DetectNpc("Mad Scientist")
@@ -28674,12 +28677,87 @@ local _kairoSecrets = function()
                         end
                         task.wait(1.2)
                     else
-                        -- lời thoại nhiều trang: bấm sang trang để hiện lựa chọn
+                        -- video 18:44: nút "Nói Chuyện" hiện 25 giây mà không bấm được qua cách tìm nút thường
+                        -- -> tìm mọi chữ trên màn hình khớp lựa chọn, bấm vào nút chứa nó hoặc chạm đúng vị trí chữ
+                        local clicked
                         pcall(function()
-                            P({}, nil, "PageButton")
+                            local list = { "nóichuyện", "talk" }
+                            for _, w in ipairs(want) do
+                                list[#list + 1] = w
+                            end
+                            for _, d in ipairs(LP.PlayerGui:GetDescendants()) do
+                                if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible and d.AbsoluteSize.X > 0 and d.Text ~= "" and #d.Text < 40 then
+                                    local l = d.Text:lower():gsub("%s+", ""):gsub("<[^>]->", "")
+                                    for _, w in ipairs(list) do
+                                        if l:find(w, 1, true) and not l:find("bỏqua", 1, true) then
+                                            local b = d:IsA("GuiButton") and d or d:FindFirstAncestorWhichIsA("GuiButton")
+                                            if not b and d.Parent then
+                                                for _, sib in ipairs(d.Parent:GetChildren()) do
+                                                    if sib:IsA("GuiButton") then
+                                                        b = sib
+                                                        break
+                                                    end
+                                                end
+                                            end
+                                            if b and getconnections then
+                                                for _, sig in ipairs({ "Activated", "MouseButton1Click", "MouseButton1Down" }) do
+                                                    pcall(function()
+                                                        for _, cn in ipairs(getconnections(b[sig])) do
+                                                            cn:Fire()
+                                                        end
+                                                    end)
+                                                end
+                                            end
+                                            local tgt = b or d
+                                            local sg = tgt:FindFirstAncestorOfClass("ScreenGui")
+                                            local add = (sg and sg.IgnoreGuiInset) and 0 or GuiService:GetGuiInset().Y
+                                            local ctr = tgt.AbsolutePosition + tgt.AbsoluteSize / 2
+                                            VIM:SendMouseButtonEvent(ctr.X, ctr.Y + add, 0, true, game, 1)
+                                            task.wait(0.05)
+                                            VIM:SendMouseButtonEvent(ctr.X, ctr.Y + add, 0, false, game, 1)
+                                            clicked = d.Text .. (b and (" [nút " .. b.Name .. "]") or " [chạm chữ]")
+                                            for _, w2 in ipairs(want) do
+                                                if l:find(w2, 1, true) then
+                                                    done = true
+                                                end
+                                            end
+                                            return
+                                        end
+                                    end
+                                end
+                            end
                         end)
-                        task.wait(0.7)
+                        if clicked then
+                            got[#got + 1] = clicked
+                            if done then
+                                break
+                            end
+                            task.wait(1.2)
+                        else
+                            -- lời thoại nhiều trang: bấm sang trang để hiện lựa chọn
+                            pcall(function()
+                                P({}, nil, "PageButton")
+                            end)
+                            task.wait(0.7)
+                        end
                     end
+                end
+                if #got == 0 and not c.dumpedBtns then
+                    -- ghi lại mọi chữ đang hiện trên khung hội thoại để biết lựa chọn tên gì / nằm ở đâu
+                    c.dumpedBtns = true
+                    local seen = {}
+                    pcall(function()
+                        for _, d in ipairs(LP.PlayerGui:GetDescendants()) do
+                            if #seen >= 25 then
+                                break
+                            end
+                            if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible and d.AbsoluteSize.X > 0 and #d.Text > 1 and #d.Text < 40 then
+                                local b = d:IsA("GuiButton") and d or d:FindFirstAncestorWhichIsA("GuiButton")
+                                seen[#seen + 1] = ("%s{%s}"):format(d.Text, b and b:GetFullName():sub(-50) or d:GetFullName():sub(-50))
+                            end
+                        end
+                    end)
+                    rlog("  Electric: chữ trên màn hình: " .. table.concat(seen, " | "))
                 end
                 local DT = getgenv().KairoDialogueText
                 local said = DT and DT() or ""
@@ -28698,7 +28776,7 @@ local _kairoSecrets = function()
             -- nhận việc trước (kể cả khi đã có sẵn Lightning Bolt trong kho), rồi mới nộp; chưa chọn được thì thử lại (tối đa 3 lần)
             c.note = vi() and "nhận việc từ Mad Scientist" or "accepting from Mad Scientist"
             c.acceptTries = (c.acceptTries or 0) + 1
-            if scientistTalk({ "i'llgetyouone", "getyouone", "tôisẽlấy", "đểtôi" }, "nhận việc") or c.acceptTries >= 3 then
+            if scientistTalk({ "i'llgetyouone", "getyouone", "tôisẽlấy", "đểtôi", "handitover", "giaonóđi", "giaonó" }, "nhận việc") or c.acceptTries >= 3 then
                 c.accepted = true
             end
             return true
@@ -28709,7 +28787,7 @@ local _kairoSecrets = function()
             pcall(function()
                 RS.Remotes.CommF_:InvokeServer("LoadItem", "Lightning Bolt")
             end)
-            local ok = scientistTalk({ "handitover", "handit", "đưachoông", "giaonộp", "đưađây" }, "nộp Tia Sét")
+            local ok = scientistTalk({ "handitover", "handit", "giaonóđi", "giaonó", "đưachoông", "giaonộp", "đưađây" }, "nộp Tia Sét")
             if not ok then
                 pcall(function()
                     RS.Modules.Net["RF/BonusMomentsGuide"]:InvokeServer("InteractQuestGiver", "SkyElectroTeacher")
