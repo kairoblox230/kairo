@@ -27605,14 +27605,32 @@ local _kairoSecrets = function()
                     low = low:gsub(up, lo)
                 end
                 local hit = onlyName ~= nil and #words == 0
+                -- từ ngắn (ok, có, no...) phải khớp nguyên từ: tránh khớp nhầm tên người chơi (vd "sDHOksA..." chứa "ok")
+                local toks = {}
+                for tk in txt:lower():gmatch("[%w\128-\255']+") do
+                    toks[tk] = true
+                end
                 for _, w in ipairs(words) do
-                    if low:find((w:lower():gsub("%s+", "")), 1, true) then
+                    local wl = w:lower():gsub("%s+", "")
+                    local short = (utf8.len(wl) or #wl) <= 3
+                    if (short and toks[wl]) or (not short and low:find(wl, 1, true)) then
                         hit = true
+                    end
+                end
+                -- không bao giờ bấm nút mời / kết bạn / báo cáo / chặn / Robux của Roblox hay game
+                for _, bad in ipairs({ "mời", "invite", "friend", "kếtbạn", "bạnbè", "report", "báocáo", "block", "chặn", "robux", "unfriend" }) do
+                    if low:find(bad, 1, true) then
+                        hit = false
                     end
                 end
                 -- chữ tách từng ô đang chạy hiệu ứng (log: "Hãy cảnh giác" đọc ra "Hãyicgáảhcn"): so theo bộ chữ cái,
                 -- từ khóa dài >= 4 chữ mà mọi chữ cái đều có trong nút thì coi là khớp
-                if not hit and #parts > 4 then
+                local avgLen = 0
+                for _, pt in ipairs(parts) do
+                    avgLen = avgLen + #pt.t
+                end
+                avgLen = avgLen / math.max(1, #parts)
+                if not hit and #parts > 4 and avgLen <= 3 and not low:find("mời", 1, true) and not low:find("invite", 1, true) then
                     local have = {}
                     for _, ch in utf8.codes(low) do
                         have[ch] = (have[ch] or 0) + 1
@@ -31230,7 +31248,8 @@ local _kairoSecrets = function()
                     local said = {}
                     pcall(function()
                         for _, g in ipairs(LP.PlayerGui:GetDescendants()) do
-                            if g:IsA("TextLabel") and g.Visible and #g.Text > 25 and g.AbsoluteSize.X > 0 and not g:FindFirstAncestorOfClass("GuiButton") then
+                            if g:IsA("TextLabel") and g.Visible and #g.Text > 25 and g.AbsoluteSize.X > 0 and not g:FindFirstAncestorOfClass("GuiButton")
+                                and not g.Text:find("Đang tải") and not g.Text:find("gia nhập") and not g.Text:lower():find("loading") and not g.Text:lower():find("joined") then
                                 said[#said + 1] = g.Text:gsub("<[^>]+>", "")
                                 if #said >= 2 then
                                     break
