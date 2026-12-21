@@ -25688,7 +25688,15 @@ local _kairoSecrets = function()
             local mgF = getgenv().KairoBossMinigameActive
             local mg = mgF and mgF()
             if mg then
-                return "minigame", mg
+                -- log 12:00: nồi Chef's Kiss bật nhưng nấu không được (đã thử 6 lần) -> cứ dừng đánh rồi quay lại liên tục 15 giây.
+                -- bỏ qua minigame đó khi đã thử nấu đủ lần, hoặc khi boss vẫn đang mất máu (đánh được thì đánh tới chết)
+                local cp = HS.bossPrep and HS.bossPrep.chef
+                local hmn = b:FindFirstChildOfClass("Humanoid")
+                local hurting = hmn and hmn.MaxHealth > 0 and hmn.Health < hmn.MaxHealth * 0.98
+                local chefGaveUp = mg == "Chef's Kiss" and cp and (cp.cookTry or 0) >= 6
+                if not (hurting or chefGaveUp) then
+                    return "minigame", mg
+                end
             end
             if noProgSecs then
                 local hmx = b:FindFirstChildOfClass("Humanoid")
@@ -34478,9 +34486,46 @@ local _kairoSecrets = function()
                 cp.cookTry = 0
             end
             if saC and saC.args[1] == true and (not cp.missing or not getgenv().KairoChefMissing) and os.clock() - (cp.cookedAt or -999) > 120 and (cp.cookTry or 0) < 6 then
+                -- log 12:00:01: 6 lần thử nấu dồn trong 1 giây (mở nồi trả về nil ngay) rồi bỏ -> không hề nấu.
+                -- giờ: đứng sát nồi, bấm nút nồi như người chơi rồi mới mở nồi; mỗi lần cách nhau ~2 giây, ghi rõ kết quả
                 cp.cookTry = (cp.cookTry or 0) + 1
-                rlog("[săn boss] Chef's Kiss: nồi đang bật -> tự nấu món trước rồi mới đánh Chef (lần " .. cp.cookTry .. ")")
-                HANDLERS.chef(cp)
+                local potPart, potPrompt
+                pcall(function()
+                    local cm = workspace.Map.Pirate:FindFirstChild("Cauldron_Moment")
+                    potPart = cm and cm:FindFirstChild("Liquid", true)
+                    potPrompt = potPart and potPart:FindFirstChildOfClass("ProximityPrompt")
+                end)
+                local pp = potPart and potPart.Position
+                if pp then
+                    for _ = 1, 20 do
+                        toTarget(CFrame.new(pp + Vector3.new(0, 3, 4), pp))
+                        task.wait(0.1)
+                    end
+                end
+                if potPrompt then
+                    pcall(function()
+                        potPrompt.HoldDuration = 0
+                        fireproximityprompt(potPrompt)
+                    end)
+                    task.wait(1)
+                end
+                local lmC = loadedMoment("Chef's Kiss")
+                local okO, rO = false, nil
+                if lmC then
+                    okO, rO = pcall(function()
+                        return lmC:InvokeServer("OpenCauldron")
+                    end)
+                end
+                local me = hrp()
+                local desc = type(rO) == "table" and "bảng (có công thức=" .. tostring(type(rO.Recipe) == "table") .. ")" or tostring(rO)
+                rlog(("[săn boss] Chef's Kiss: thử nấu lần %d - nồi %s, mình cách nồi %s, nút nồi=%s, mở nồi -> %s %s"):format(
+                    cp.cookTry, pp and ("(%d,%d,%d)"):format(pp.X, pp.Y, pp.Z) or "không thấy",
+                    (me and pp) and math.floor((me.Position - pp).Magnitude) or "?", tostring(potPrompt ~= nil), tostring(okO), desc))
+                if okO and type(rO) == "table" and type(rO.Recipe) == "table" then
+                    HANDLERS.chef(cp) -- nồi đã mở: bỏ nguyên liệu + bấm Nấu ăn
+                else
+                    task.wait(1)
+                end
                 return true
             end
         end
