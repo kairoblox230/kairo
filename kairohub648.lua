@@ -25725,7 +25725,7 @@ local _kairoSecrets = function()
     local function fight(b, noProgSecs)
         local hm0 = b:FindFirstChildOfClass("Humanoid")
         local bestHp = hm0 and hm0.Health or math.huge
-        local progAt = os.clock()
+        local progAt, farAt = os.clock(), nil
         repeat
             -- log 07:00: đang đánh thử Warden thì cần gạt bật (SetActive) -> vẫn đánh tiếp 15 giây, người khác giải mất.
             -- minigame của boss vừa bật: dừng đánh ngay để quay về giải minigame
@@ -25743,6 +25743,17 @@ local _kairoSecrets = function()
                 end
             end
             if noProgSecs then
+                -- log 05:57:45: còn cách boss 58.000m, đang bay tới mà đã kết luận "boss không mất máu" -> chỉ tính khi đã tới gần
+                local me, bh = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart"), b:FindFirstChild("HumanoidRootPart")
+                if me and bh and (me.Position - bh.Position).Magnitude > 150 then
+                    farAt = farAt or os.clock()
+                    if os.clock() - farAt > 20 then
+                        return "far"
+                    end
+                    progAt = os.clock()
+                else
+                    farAt = nil
+                end
                 local hmx = b:FindFirstChildOfClass("Humanoid")
                 if hmx and hmx.Health < bestHp - 1 then
                     bestHp = hmx.Health
@@ -26101,13 +26112,13 @@ local _kairoSecrets = function()
         end
     end
     -- đứng cố định sát vật (không đổi chỗ liên tục -> hết giật) rồi đánh
-    local function standAndHit(p, reach, seconds, weaponType, cond, yLevel)
+    local function standAndHit(p, reach, seconds, weaponType, cond, yLevel, side) -- side: hướng đứng cố định (bỏ trống = phía mình đang đứng)
         local r = hrp()
         if not r then
             return
         end
         local flat = Vector3.new(r.Position.X - p.X, 0, r.Position.Z - p.Z)
-        local dir = flat.Magnitude > 0.5 and flat.Unit or Vector3.new(0, 0, 1)
+        local dir = side or (flat.Magnitude > 0.5 and flat.Unit or Vector3.new(0, 0, 1))
         local stand = Vector3.new(p.X, yLevel or p.Y, p.Z) + dir * reach
         local look = CFrame.lookAt(stand, Vector3.new(p.X, stand.Y, p.Z))
         local t0 = os.clock()
@@ -29713,54 +29724,153 @@ local _kairoSecrets = function()
         return true
     end
 
-    -- Evil Slimes (Magma Village): đánh mạch phun SlimeGeyser -> trận slime bắt đầu -> hạ slime của mình
+    -- Evil Slimes (Magma Village), thứ tự theo log 07:55 (lượt làm xong) và mã game:
+    --   1) thiên thạch slime rơi QUANH CHỖ MÌNH ĐỨNG (3 đợt: 1, 2, 3 con) -> đứng ở làng, xa hồ lava, hạ hết
+    --   2) game gửi GeyserExposed -> lúc này mạch phun mới nhận đòn, cần 5 cú
+    --   3) BattleStarted -> hạ slime lớn (chết thì nổ và tách ra slime nhỏ)
+    -- người dùng 23/12: trước đây lao vào đánh mạch phun ngay từ đầu, đứng ngang mặt lava nên bị chết
     function STEP.slimeStep(c)
         local name = "Evil Slimes"
         local ev = MEV[name] or {}
-        local geyser
+        local function at(k)
+            return ev[k] and ev[k].t or -1
+        end
         local mag = workspace.Map:FindFirstChild("Magma") or workspace.Map
         local loc = mag:FindFirstChild("BonusMoment_Locations", true)
-        geyser = loc and loc:FindFirstChild("SlimeGeyser")
-        local gp
-        if geyser then
-            local okP, pp = pcall(function()
-                return geyser:IsA("Model") and geyser:GetPivot().Position or geyser.Position
-            end)
-            gp = okP and pp or nil
-        end
+        local geyser = loc and loc:FindFirstChild("SlimeGeyser")
+        local gp = geyser and posOf(geyser)
         if not gp and ev.Setup and typeof(ev.Setup.args[1]) == "CFrame" then
             gp = ev.Setup.args[1].Position
-        end
-        if gp and killMyEnemies(gp, 400) then
-            c.note = vi() and "hạ slime" or "fighting slimes"
-            return true
         end
         if not gp then
             c.note = vi() and "tìm mạch phun slime" or "looking for slime geyser"
             return false
         end
-        if not c.loggedG then
-            c.loggedG = true
-            rlog("  Evil Slimes: mạch phun ở " .. tostring(gp) .. (geyser and (" (" .. geyser:GetFullName() .. ")") or ""))
+        local SAFE = Vector3.new(-5465, 38, 8485) -- trên nền làng (cao 14), cách mạch phun 180
+        local function on()
+            return Settings[T_FULL] and not skipNow
         end
-        local gh = ev.GeyserHit
-        if gh and (not c.lastHitLog or c.lastHitLog ~= gh.t) then
-            c.lastHitLog = gh.t
-            rlog(("  Evil Slimes: đánh trúng mạch phun %s/%s"):format(tostring(gh.args[1]), tostring(gh.args[2])))
+        -- máu dưới 45%: bay lên cao trên làng, hồi tới 80% mới xuống
+        local function heal()
+            local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            if not hum or hum.Health <= 0 or hum.Health > hum.MaxHealth * 0.45 then
+                return false
+            end
+            rlog(("  Evil Slimes: máu còn %d%% -> bay lên cao chờ hồi"):format(hum.Health / hum.MaxHealth * 100))
+            local t0 = os.clock()
+            while on() and hum.Parent and hum.Health > 0 and hum.Health < hum.MaxHealth * 0.8 and os.clock() - t0 < 40 do
+                c.note = vi() and "bay cao chờ hồi máu" or "healing up high"
+                toTarget(CFrame.new(SAFE + Vector3.new(0, 160, 0)))
+                task.wait(0.1)
+            end
+            return true
         end
-        c.tries = (c.tries or 0) + 1
-        if c.tries > 15 and not gh then
-            c.note = vi() and "mạch phun chưa nhận đòn (chờ)" or "geyser not active (waiting)"
-            return false
+        if heal() then
+            return true
         end
+        -- slime của mình: đánh từ trên cao, tính theo trục đứng của thế giới (slime nhảy nghiêng thì mình không bị kéo xuống lava)
+        local mob, bd
+        for _, root in ipairs({ workspace:FindFirstChild("Enemies"), RS }) do
+            for _, m in ipairs(root and root:GetChildren() or {}) do
+                local h = m:IsA("Model") and m:GetAttribute("LocalEnemy") == LP.Name and m:FindFirstChild("HumanoidRootPart")
+                if h and IsMobAlive(m) then
+                    local r = hrp()
+                    local d = r and (h.Position - r.Position).Magnitude or 0
+                    if (h.Position - gp).Magnitude < 450 and (not bd or d < bd) then
+                        mob, bd = m, d
+                    end
+                end
+            end
+        end
+        if mob then
+            c.note = vi() and "hạ slime" or "fighting slimes"
+            c.quietAt = os.clock()
+            rlog("  đánh quái của bí mật: " .. mob.Name)
+            local t0 = os.clock()
+            repeat
+                task.wait()
+                pcall(function()
+                    sizepart(mob)
+                    local off = Settings["Select Weapon"] == "Blox Fruit" and -7 or 7
+                    toTarget(CFrame.new(mob.HumanoidRootPart.Position + Vector3.new(off, 20, 0)))
+                    ClickM1(mob)
+                    UsedualFlock()
+                end)
+                if heal() then
+                    break
+                end
+            until not IsMobAlive(mob) or not on() or os.clock() - t0 > 40
+            return true
+        end
+        -- mạch phun đã lộ ra (và trận cuối chưa bắt đầu)?
+        local opened = at("GeyserExposed") > at("Setup") and at("BattleStarted") < at("GeyserExposed")
+        c.quietAt = c.quietAt or os.clock()
+        if at("SlimeMeteor") > c.quietAt then
+            c.quietAt = at("SlimeMeteor")
+        end
+        -- Kairo bật sau khi mạch đã lộ thì không nhận được tin: 45 giây yên ắng thì thử đánh 1 lượt
+        local try = not opened and os.clock() - c.quietAt > 45
+        if not (opened or try) then
+            c.note = vi() and "đứng ở làng chờ slime rơi xuống" or "waiting for slimes at the village"
+            if not c.loggedG then
+                c.loggedG = true
+                rlog("  Evil Slimes: đứng ở làng chờ slime (mạch phun chỉ đánh được sau khi hạ hết 3 đợt)")
+            end
+            for _ = 1, 5 do
+                toTarget(CFrame.new(SAFE))
+                task.wait(0.1)
+            end
+            return true
+        end
+        c.quietAt = os.clock()
+        -- đánh mạch phun: bay cao tới nơi, chọn phía không có lava, đứng cao hơn; không trúng thì hạ thấp dần
+        local tgt = geyser
+        if geyser and not geyser:IsA("BasePart") then
+            for _, d in ipairs(geyser:GetDescendants()) do
+                if d:IsA("BasePart") and (CS:HasTag(d, "M1HitRegistry") or tgt == geyser) then
+                    tgt = d
+                    if CS:HasTag(d, "M1HitRegistry") then
+                        break
+                    end
+                end
+            end
+        end
+        local p = tgt and posOf(tgt) or gp
+        local sz = tgt and sizeOf(tgt) or Vector3.new(6, 6, 6)
+        local reach = math.clamp(math.max(sz.X, sz.Z) / 2 + 3, 4, 14)
+        local rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        rp.FilterDescendantsInstances = { LP.Character, geyser }
+        local dir, top, bestS
+        for a = 0, 330, 30 do
+            local v = Vector3.new(math.cos(math.rad(a)), 0, math.sin(math.rad(a)))
+            local hit = workspace:Raycast(p + v * reach + Vector3.new(0, 25, 0), Vector3.new(0, -60, 0), rp)
+            local nm = hit and hit.Instance:GetFullName():lower():gsub("^workspace%.map%.magma", "") or ""
+            local bad = not hit or hit.Material == Enum.Material.CrackedLava or hit.Material == Enum.Material.Neon or nm:find("lava") or nm:find("magma")
+            local sc = (bad and 100 or 0) + (hit and math.abs(hit.Position.Y + 3 - p.Y) or 50)
+            if not bestS or sc < bestS then
+                bestS, dir, top = sc, v, hit and hit.Position.Y or p.Y
+            end
+        end
+        local n0 = ev.GeyserHit and ev.GeyserHit.t or -1
+        c.low = c.low or 6
+        local stand = Vector3.new(p.X, math.max(p.Y, top + 3) + c.low, p.Z) + dir * reach
+        rlog(("  Evil Slimes: %s -> đánh từ (%d,%d,%d), cao hơn mạch %d, phía %s lava"):format(opened and "mạch phun đã lộ ra" or "lâu không có slime, đánh thử mạch",
+            stand.X, stand.Y, stand.Z, stand.Y - p.Y, bestS >= 100 and "CÓ" or "không có"))
         c.note = vi() and "đánh mạch phun slime" or "hitting slime geyser"
-        local tgt = geyser and (geyser:IsA("BasePart") and geyser or geyser:FindFirstChildWhichIsA("BasePart", true))
-        if tgt then
-            hitThing(tgt)
+        flyTo(stand + Vector3.new(0, 25, 0), 10)
+        standAndHit(p, reach, 3, nil, function()
+            local e2 = MEV[name] or {}
+            local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+            return on() and hum and hum.Health > hum.MaxHealth * 0.45
+                and not (e2.BattleStarted and e2.BattleStarted.t > at("GeyserExposed") and opened)
+        end, stand.Y, dir)
+        local gh = (MEV[name] or {}).GeyserHit
+        if gh and gh.t > n0 then
+            rlog(("  Evil Slimes: đánh trúng mạch phun %s/%s"):format(tostring(gh.args[1]), tostring(gh.args[2])))
         else
-            standAndHit(gp, 6, 4, nil, function()
-                return Settings[T_FULL] and not skipNow
-            end, gp.Y)
+            c.low = c.low > 0 and c.low - 3 or 6
+            rlog("  Evil Slimes: chưa trúng mạch phun -> lần sau đứng cao hơn mạch " .. c.low)
         end
         return true
     end
@@ -31570,7 +31680,8 @@ local _kairoSecrets = function()
         end
         if os.clock() - (c.talkAt or 0) > 20 then
             c.talkAt = os.clock()
-            getgenv().KairoHoldDialogue = os.clock() + 15
+            -- log 06:02:11: mở hội thoại mất hơn 15 giây nên vừa mở được đã bị bộ tự đóng tắt mất -> giữ 45 giây
+            getgenv().KairoHoldDialogue = os.clock() + 45
             if not openNpcDialogue(c, "Experienced Captain") then
                 local pp = promptContains({ "talk", "interact", "captain", "nói" }, cap, 40)
                 if not pp then
@@ -31849,6 +31960,10 @@ local _kairoSecrets = function()
             end
             if #seen == 0 then
                 rlog("  Lookout: không thấy lựa chọn Lookout trong hội thoại của Captain")
+                c.talkMiss = (c.talkMiss or 0) + 1
+                if c.talkMiss <= 4 then
+                    c.talkAt = os.clock() - 18 -- thử lại sau 2 giây, khỏi đứng chờ 20 giây
+                end
             end
             return true
         end
@@ -32164,7 +32279,10 @@ local _kairoSecrets = function()
         local drillAt = getgenv().KairoMagmaDrillAt
         local lr = (getgenv().KairoLastRumor or {})["Magma Village"]
         local lrt = lr and os.clock() - lr.t < 600 and lr.text:lower() or ""
-        local rumorOn = lrt:find("drill") or lrt:find("prospector") or lrt:find("mining") or lrt:find("rumble")
+        -- "you can hear the volcano rumble" chỉ là lời đồn chung về núi lửa, không chắc máy khoan đang chạy (log 06:06:26: xuống thang máy
+        -- thì nhân vật chỉ tự nói 1 mình) -> vẫn thử, nhưng gặp câu tự nói là đi làm việc khác ngay
+        local sure = (drillAt and os.clock() - drillAt < 900) or lrt:find("drill") or lrt:find("prospector") or lrt:find("mining")
+        local rumorOn = sure or lrt:find("rumble")
         if (not drillAt or os.clock() - drillAt > 900) and not rumorOn then
             -- giống Crowd Favorite: phải Ở LẠI đảo một lúc thì chữ đỏ mới hiện ("Hòn đảo trở nên yên tĩnh" = hết lượt khoan)
             -- -> đứng giữa làng chờ tối đa 10 phút, cứ 60 giây hỏi lại The Mayor
@@ -32388,7 +32506,15 @@ local _kairoSecrets = function()
                 local j = table.concat(buf):lower():gsub("[^%a]", "")
                 hit = j:find("notthetime") ~= nil or j:find("prospectorsareworking") ~= nil
             end)
+            local st = HS.oreSelfTalk
+            if not sure and st and st > (c.liftFirst or math.huge) - 5 and os.clock() - st > 4 then
+                hit = true
+                HS.oreSelfTalk = nil
+            end
             if hit then
+                if getgenv().KairoLastRumor then
+                    getgenv().KairoLastRumor["Magma Village"] = nil -- lời đồn này không dùng được, chờ chữ đỏ
+                end
                 rlog("  Magma Ore: game báo chưa tới giờ (bọn Prospector chưa làm việc) -> làm việc khác, thử lại sau")
                 mustWait[name] = true
                 getgenv().KairoSkipReason = "chưa tới giờ Prospector làm việc (bí mật phải chờ)"
@@ -33344,6 +33470,14 @@ local _kairoSecrets = function()
                         end
                         local P = getgenv().KairoPressDialogueOption
                         local picked = P and P(keep[1], keep[2])
+                        if CUR.name == "Magma Ore Extraction" then
+                            -- hội thoại đứng tên chính mình mà không có lựa chọn nào = nhân vật tự nói "chưa phải lúc" (đúng với mọi ngôn ngữ)
+                            if picked then
+                                HS.oreSelfTalk = nil
+                            elseif os.clock() - (HS.oreSelfTalk or -999) > 60 and (said:find(LP.Name, 1, true) or said:find(LP.DisplayName, 1, true)) then
+                                HS.oreSelfTalk = os.clock()
+                            end
+                        end
                         if picked then
                             rlog(("  %s: chọn %s"):format(CUR.name, tostring(picked)))
                         elseif P then
@@ -33872,9 +34006,15 @@ local _kairoSecrets = function()
         if HS.pearl.done and os.clock() - HS.pearl.done < 120 then
             return false
         end
+        -- log 05:57-05:59: boss còn ngủ thì trai nào cũng trả false (mở 48 lần vô ích), lại bị ghi là "đã mở" nên lúc thức chỉ còn 3 con để thử
+        -- -> chờ boss thức mới mở, và mở lại từ đầu
+        if HS.huntState == "Dormant" then
+            HS.pearl.opened = {}
+            return false
+        end
         local clams = {}
         for _, x in ipairs(CS:GetTagged("PearlClam")) do
-            if x:IsDescendantOf(workspace) and not HS.pearl.opened[x] then
+            if x:IsDescendantOf(workspace) and os.clock() > (HS.pearl.opened[x] or 0) then
                 local part = x:IsA("BasePart") and x or x.PrimaryPart or x:FindFirstChildWhichIsA("BasePart", true)
                 if part and part.LocalTransparencyModifier < 1 then
                     clams[#clams + 1] = { m = x, p = part }
@@ -33883,14 +34023,7 @@ local _kairoSecrets = function()
         end
         if #clams == 0 then
             if every("pearlNone", 30) then
-                ulog("Fishman Lord: không còn vỏ trai nào để mở (đã mở %d)", (function()
-                    local n = 0
-                    for _ in pairs(HS.pearl.opened) do
-                        n += 1
-                    end
-                    return n
-                end)())
-                HS.pearl.opened = {} -- trai mọc lại (ClamRespawned): cho mở lại
+                ulog("Fishman Lord: chưa có vỏ trai nào mở được lúc này")
             end
             return false
         end
@@ -33908,8 +34041,10 @@ local _kairoSecrets = function()
             local ok, res = pcall(function()
                 return lm:InvokeServer("OpenClam", cl.m)
             end)
-            HS.pearl.opened[cl.m] = true
-            ulog("Fishman Lord: mở vỏ trai %s -> %s", cl.m:GetFullName():sub(-40), tostring(ok and res))
+            HS.pearl.opened[cl.m] = os.clock() + ((ok and res) and 60 or 12) -- lúc nào được thử lại con này (false = thử lại sớm)
+            local me = hrp()
+            ulog("Fishman Lord: mở vỏ trai %s -> %s (cách %s)", cl.m:GetFullName():sub(-40), ok and tostring(res) or ("LỖI " .. tostring(res)),
+                me and math.floor((me.Position - cl.p.Position).Magnitude) or "?")
             if ok and res == "Black" then
                 task.wait(1.2)
                 for _ = 1, 5 do
@@ -34491,8 +34626,12 @@ local _kairoSecrets = function()
         local id = tostring(key) .. "|" .. tostring(h.Boss)
         local st = tostring(h.State)
         local left = secondsLeft(h)
+        -- log 06:00:01: boss thức rồi mà gợi ý (10 giây hỏi 1 lần) vẫn là bản cũ "Dormant" -> đánh chay 15 giây. Đồng hồ về 0 = đã thức
+        if st == "Dormant" and left ~= nil and left <= 0 then
+            st = "Armed"
+        end
         -- giữ lượt săn 3 phút sau khi đồng hồ về 0 (game có thể đổi gợi ý sang boss kế tiếp ngay lúc boss thức)
-        if left ~= nil and left <= 8 and st == "Dormant" then
+        if left ~= nil and left <= 8 and (st == "Dormant" or tostring(h.State) == "Dormant") then
             STICKY = { key = key, boss = h.Boss, untilT = os.clock() + 180, id = id }
         end
         if STICKY and os.clock() < STICKY.untilT and (STICKY.key ~= key or STICKY.boss ~= h.Boss or (left or 999) > 60) then
@@ -34533,6 +34672,7 @@ local _kairoSecrets = function()
         local lead = (tostring(h.Boss):find("God") and 600) or LEAD
         local soon = st == "Dormant" and left ~= nil and left <= lead
         getgenv().KairoHuntBoss = h and h.Boss
+        HS.huntState = st
         if HS.waitedSince["seen" .. id] ~= st then
             HS.waitedSince["seen" .. id] = st
             rlog(("[săn boss] %s ở %s: trạng thái %s, còn %s giây"):format(tostring(h.Boss), tostring(key), st, tostring(left and math.floor(left))))
@@ -34549,7 +34689,7 @@ local _kairoSecrets = function()
         local boss, score = findBoss(h.Boss)
         -- NHẬT KÝ CHI TIẾT khi đang săn (5 giây/lần): trạng thái, vị trí, quái quanh đảo, vật đánh được, boss tìm thấy
         local posI = key and ISL[key]
-        if posI and os.clock() - (HS.waitedSince["snap" .. id] or 0) > 5 then
+        if posI and os.clock() - (HS.waitedSince["snap" .. id] or 0) > (st == "Dormant" and 20 or 5) then
             HS.waitedSince["snap" .. id] = os.clock()
             pcall(function()
                 local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
