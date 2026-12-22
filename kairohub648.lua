@@ -22788,61 +22788,73 @@ ESPSection.CreateToggle({ Title = "ESP Fruit", Desc = nil, Default = Settings["E
     end
     SaveSettings("ESP Fruit", _bwr)
 end)
-function DetectPlayerESP()
-    for _bwu, _bwv in pairs(game.Workspace.Characters:GetChildren()) do
-        if _bwv.Name ~= _bP.Name and not _bwv:FindFirstChild("Ignored") then
-            return _bwv
-        end
+-- nhân vật còn sống của một người chơi (ở xa game chưa tải thì thiếu HumanoidRootPart -> nil)
+function KairoAliveChar(plr)
+    local ch = plr and plr.Character
+    if not ch then
+        return nil
+    end
+    local r, h = ch:FindFirstChild("HumanoidRootPart"), ch:FindFirstChildOfClass("Humanoid")
+    if r and h and h.Health > 0 then
+        return ch, r, h
     end
 end
+KairoPlyEsp = KairoPlyEsp or {}
+-- BillboardGui thay cho Drawing (nhiều executor điện thoại không có Drawing); nhân vật chết / chưa tải thì chỉ ẩn, không treo
 function ESPPlayer()
-    local _bww = DetectPlayerESP()
-    if _bww then
-        local _bwx = Instance.new("IntValue", _bww)
-        _bwx.Name = "Ignored"
-        local _bwy = Drawing.new("Text")
-        _bwy.Visible = false
-        _bwy.Transparency = 1
-        _bwy.Text = _bww.Name
-        _bwy.Color = Color3.fromRGB(255, 255, 255)
-        _bwy.Size = 20
-        _bwy.Outline = true
-        _bwy.OutlineColor = Color3.fromRGB(0, 0, 0)
-        _bwy.Center = true
-        _bwy.Font = 1
-        spawn(function()
-            repeat
-                task.wait()
-                local _bwz, _bwA = game.workspace.CurrentCamera:WorldToViewportPoint(_bww.HumanoidRootPart.Position)
-                if _bwA then
-                    _bwy.Text = _bww.Name
-                        .. " ("
-                        .. math.round(_bP:DistanceFromCharacter(_bww.HumanoidRootPart.Position))
-                        .. ")"
-                        .. "\n"
-                        .. _bww.Humanoid.Health
-                        .. " / "
-                        .. _bww.Humanoid.MaxHealth
-                    _bwy.Position = Vector2.new(_bwz.X, _bwz.Y - 20)
-                    _bwy.Visible = true
-                else
-                    _bwy.Visible = false
+    for _, plr in ipairs(_uT:GetPlayers()) do
+        if plr ~= _bP then
+            local ch, r, h = KairoAliveChar(plr)
+            local gui = KairoPlyEsp[plr]
+            if ch then
+                if not gui or not gui.Parent then
+                    gui = Instance.new("BillboardGui")
+                    gui.Name = "KairoPlayerESP"
+                    gui.AlwaysOnTop, gui.MaxDistance = true, 1e6
+                    gui.Size = UDim2.fromOffset(220, 40)
+                    gui.StudsOffset = Vector3.new(0, 4, 0)
+                    local l = Instance.new("TextLabel")
+                    l.Name = "L"
+                    l.Size = UDim2.fromScale(1, 1)
+                    l.BackgroundTransparency = 1
+                    l.TextStrokeTransparency = 0.2
+                    l.Font = Enum.Font.GothamBold
+                    l.TextSize = 14
+                    l.Parent = gui
+                    pcall(function()
+                        gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+                    end)
+                    if not gui.Parent then
+                        gui.Parent = _bP:FindFirstChildOfClass("PlayerGui")
+                    end
+                    KairoPlyEsp[plr] = gui
                 end
-            until not _bww or not _bww.Parent or not Settings["ESP Player"]
-            _bwy:Remove()
-            if _bww.Parent then
-                _bwx:Destroy()
+                gui.Adornee = r
+                gui.Enabled = true
+                gui.L.TextColor3 = plr.Team and plr.Team.TeamColor.Color or Color3.new(1, 1, 1)
+                gui.L.Text = ("%s [%dm]\n%d / %d"):format(plr.Name, math.round(_bP:DistanceFromCharacter(r.Position)), math.round(h.Health), math.round(h.MaxHealth))
+            elseif gui then
+                gui.Enabled = false
             end
-        end)
+        end
+    end
+    for plr, gui in pairs(KairoPlyEsp) do
+        if not plr.Parent then
+            gui:Destroy()
+            KairoPlyEsp[plr] = nil
+        end
     end
 end
 ESPSection.CreateToggle({ Title = "ESP Player", Desc = nil, Default = Settings["ESP Player"] or false }, function(_bwB)
     if _bwB then
         spawn(function()
-            while Settings["ESP Player"] and (wait()) do
-                pcall(function()
-                    ESPPlayer()
-                end)
+            while Settings["ESP Player"] do
+                pcall(ESPPlayer)
+                task.wait(0.2)
+            end
+            for plr, gui in pairs(KairoPlyEsp) do
+                gui:Destroy()
+                KairoPlyEsp[plr] = nil
             end
         end)
     end
@@ -22884,64 +22896,97 @@ SettingsAimbotSection.CreateToggle(
         if _bwH then
             spawn(function()
                 while Settings["Teleport Player"] and (wait()) do
-                    pcall(function()
-                        toTarget(TeleportPlayer().Character.HumanoidRootPart.CFrame)
-                    end)
+                    local plr = TeleportPlayer()
+                    local ch, r = KairoAliveChar(plr)
+                    if ch then
+                        pcall(toTarget, r.CFrame)
+                    else
+                        KairoPvpNoti("tp", not plr and KairoL("Chưa chọn người chơi, hoặc người đó đã rời server", "No player selected, or they left the server")
+                            or KairoL("Người chơi đang chết hoặc ở quá xa, game chưa tải nhân vật", "Player is dead or too far to be loaded"))
+                    end
                 end
             end)
         end
         SaveSettings("Teleport Player", _bwH)
     end
 )
+-- báo cho người dùng biết vì sao PVP không chạy (mỗi loại tối đa 15 giây/lần)
+function KairoPvpNoti(key, desc)
+    KairoPvpNotiAt = KairoPvpNotiAt or {}
+    if os.clock() - (KairoPvpNotiAt[key] or -99) < 15 then
+        return
+    end
+    KairoPvpNotiAt[key] = os.clock()
+    pcall(function()
+        _mM.CreateNoti({ Title = "Kairo PVP", Desc = desc, ShowTime = 5 })
+    end)
+end
+-- người chơi gần nhất đánh được: còn sống, trong 1000m, không cùng phe Hải Quân.
+-- trước đây chỉ cần 1 nhân vật thiếu HumanoidRootPart là hàm lỗi -> aimbot im lặng không chạy
 function ClosestPartaimbot()
-    local _bwI, _bwJ = 1 / 0
-    for _bwK, _bwL in pairs(game.Workspace.Characters:GetChildren()) do
-        if _bwL:IsA("Model") then
-            if
-                _bwL.Name ~= _bP.Name
-                and (
-                    game.Players.LocalPlayer.Team == game.Teams.Marines
-                        and game.Players[_bwL.Name].Team ~= game.Teams.Marines
-                    or game.Players.LocalPlayer.Team ~= game.Teams.Marines
-                )
-            then
-                _bwK = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - _bwL.HumanoidRootPart.Position).Magnitude
-                if _bwK < _bwI then
-                    _bwI, _bwJ = _bwK, _bwL
-                end
+    local _, me = KairoAliveChar(_bP)
+    if not me then
+        return nil
+    end
+    local best, bd = nil, 1000
+    local marine = _bP.Team and _bP.Team.Name == "Marines"
+    for _, plr in ipairs(_uT:GetPlayers()) do
+        if plr ~= _bP and not (marine and plr.Team == _bP.Team) then
+            local ch, r = KairoAliveChar(plr)
+            local d = ch and (r.Position - me.Position).Magnitude
+            if d and d < bd then
+                best, bd = ch, d
             end
         end
     end
-    return _bwJ
+    return best
+end
+function KairoPvpTarget()
+    if Settings["Select Method Aimbot"] == "Select Player" then
+        return (KairoAliveChar(TeleportPlayer()))
+    end
+    return ClosestPartaimbot()
+end
+-- chạy mỗi khung hình khi bật Auto Aimbot (gọi từ RenderStepped)
+function KairoPvpAim()
+    local tg = KairoPvpTarget()
+    local _, me = KairoAliveChar(_bP)
+    if tg and me then
+        local pos = tg.HumanoidRootPart.Position
+        local dir = pos - me.Position
+        -- hướng từ mình tới địch; bản cũ lấy hướng theo vận tốc nên địch đứng yên ra tọa độ hỏng (NaN)
+        local cf = dir.Magnitude > 0.5 and CFrame.new(pos, pos + dir) or CFrame.new(pos)
+        _Dx.Hit = cf
+        _Dx.Target = tg
+        getgenv().AimPos = cf
+        KairoAimOwn = cf
+    elseif KairoAimOwn then
+        -- hết mục tiêu: bỏ điểm ngắm cũ, nếu không skill cứ bắn về chỗ địch đứng lúc trước
+        if getgenv().AimPos == KairoAimOwn then
+            getgenv().AimPos = nil
+        end
+        KairoAimOwn = nil
+    end
+end
+-- lúc vừa bật: kiểm tra điều kiện và báo nếu thiếu
+function KairoPvpCheck()
+    local off = false
+    pcall(function()
+        off = _bP.PlayerGui.Main.BottomHUDList.PvpDisabled.Visible
+    end)
+    if off then
+        KairoPvpNoti("off", KairoL("PVP trong game đang TẮT: ngắm trúng cũng không gây sát thương. Hãy bật PVP trong game", "In-game PVP is OFF: hits deal no damage. Turn it on in the game"))
+    elseif Settings["Select Method Aimbot"] == "Select Player" and not TeleportPlayer() then
+        KairoPvpNoti("sel", KairoL("Chưa chọn người chơi, hoặc người đó đã rời server", "No player selected, or they left the server"))
+    elseif not KairoPvpTarget() then
+        KairoPvpNoti("none", KairoL("Chưa có ai để ngắm (cần còn sống và ở gần), Kairo sẽ ngắm khi có", "No target yet (must be alive and near), will aim when there is one"))
+    end
 end
 SettingsAimbotSection.CreateToggle(
     { Title = "Auto Aimbot", Desc = nil, Default = Settings["Auto Aimbot"] or false },
     function(_bwM)
         if _bwM then
-            spawn(function()
-                while Settings["Auto Aimbot"] and (task.wait()) do
-                    pcall(function()
-                        if Settings["Select Method Aimbot"] == "Select Player" then
-                            local _bwN, _bwO =
-                                workspace.CurrentCamera, game.Workspace.Characters[Settings["Select Player PVP"]]
-                            _Dx.Hit = _bwO.HumanoidRootPart.CFrame
-                            _Dx.Target = _bwO
-                            getgenv().AimPos = CFrame.new(
-                                _bwO.HumanoidRootPart.CFrame.p,
-                                _bwO.HumanoidRootPart.Position + _bwO.HumanoidRootPart.Velocity / 0.5
-                            )
-                        else
-                            local _bwP, _bwQ = workspace.CurrentCamera, ClosestPartaimbot()
-                            _Dx.Hit = _bwQ.HumanoidRootPart.CFrame
-                            _Dx.Target = _bwQ
-                            getgenv().AimPos = CFrame.new(
-                                _bwQ.HumanoidRootPart.CFrame.p,
-                                _bwQ.HumanoidRootPart.Position + _bwQ.HumanoidRootPart.Velocity / 0.5
-                            )
-                        end
-                    end)
-                end
-            end)
+            task.delay(0.5, KairoPvpCheck)
         end
         SaveSettings("Auto Aimbot", _bwM)
     end
@@ -22949,6 +22994,9 @@ SettingsAimbotSection.CreateToggle(
 SettingsAimbotSection.CreateToggle(
     { Title = "Auto Aimbot Gun", Desc = nil, Default = Settings["Auto Aimbot Gun"] or false },
     function(_bwR)
+        if _bwR then
+            task.delay(0.5, KairoPvpCheck)
+        end
         SaveSettings("Auto Aimbot Gun", _bwR)
     end
 )
@@ -22961,11 +23009,11 @@ require(game:GetService("ReplicatedStorage").Modules.CombatUtil).GetTargetPositi
     _bwX
 )
     if Settings["Auto Aimbot Gun"] then
-        local _bwY = if Settings["Select Method Aimbot"] == "Select Player"
-            then game.Workspace.Characters[Settings["Select Player PVP"]]
-            else (ClosestPartaimbot())
-        if _bwY and (_bwY:FindFirstChild("HumanoidRootPart")) then
-            return _bwY.HumanoidRootPart.Position
+        -- lỗi khi tìm mục tiêu thì vẫn bắn bình thường, không làm hỏng súng
+        local ok, tg = pcall(KairoPvpTarget)
+        local r = ok and tg and tg:FindFirstChild("HumanoidRootPart")
+        if r then
+            return r.Position
         end
     end
     return _bwS(_bwT, _bwU, _bwV, _bwW, _bwX)
@@ -24581,7 +24629,7 @@ _nr.CreateBind({ Title = "Toggle GUI", Key = Enum.KeyCode.LeftControl }, functio
     _mM.ToggleUI()
 end)
 loadstring(
-    'local MT = getrawmetatable(game)\nlocal OldNameCall = MT.__namecall\nsetreadonly(MT, false)\nMT.__namecall = newcclosure(function(self, ...)\n local Method = getnamecallmethod()\n local Args = { ... }\n if\n Method == "FireServer"\n and self.Name == "RemoteEvent"\n and AimPos\n and tostring(AimPos.X) ~= "nan"\n and (\n Settings["Auto Event Prehistoric Island"]\n or Settings["Kill players When complete Trial"]\n or Settings["Auto Quest Dragon Hunter"]\n or Settings["Auto Quest Dojo Trainer"]\n or Settings["Farm Mastery"]\n or Settings["Auto Attack Leviathan"]\n or Settings["Auto Sea Event"]\n or Settings["Auto Upgrade Race V2-V3"]\n or Settings["Auto Trial"]\n or Settings["Auto Aimbot"]\n or Settings["Auto Shipwright"]\n )\n then\n if #Args == 1 and typeof(Args[1]) == "Vector3" then\n Args[1] = AimPos.Position\n end\n if #Args == 1 and typeof(Args[1]) == "CFrame" then\n Args[1] = AimPos\n end\n end\n return OldNameCall(self, unpack(Args))\nend)\nsetreadonly(MT, true)\n'
+    'local MT = getrawmetatable(game)\nlocal OldNameCall = MT.__namecall\nsetreadonly(MT, false)\nMT.__namecall = newcclosure(function(self, ...)\n local Method = getnamecallmethod()\n if\n Method == "FireServer"\n and self.Name == "RemoteEvent"\n and AimPos\n and tostring(AimPos.X) ~= "nan"\n and (\n Settings["Auto Event Prehistoric Island"]\n or Settings["Kill players When complete Trial"]\n or Settings["Auto Quest Dragon Hunter"]\n or Settings["Auto Quest Dojo Trainer"]\n or Settings["Farm Mastery"]\n or Settings["Auto Attack Leviathan"]\n or Settings["Auto Sea Event"]\n or Settings["Auto Upgrade Race V2-V3"]\n or Settings["Auto Trial"]\n or Settings["Auto Aimbot"]\n or Settings["Auto Shipwright"]\n )\n then\n if select("#", ...) == 1 then\n local a = ...\n if typeof(a) == "Vector3" then\n return OldNameCall(self, AimPos.Position)\n elseif typeof(a) == "CFrame" then\n return OldNameCall(self, AimPos)\n end\n end\n end\n return OldNameCall(self, ...)\nend)\nsetreadonly(MT, true)\n'
 )()
 _wT = game:GetService("RunService")
 if not getgenv().__NOCLIP_STEPPED then
@@ -24650,19 +24698,15 @@ if not getgenv().KairoMainLoop then
             end)
         end
         pcall(function()
-            if Settings["Auto Aimbot"] then
-                local _bzU = if Settings["Select Method Aimbot"] == "Select Player"
-                    then workspace.Characters[Settings["Select Player PVP"]]
-                    else (ClosestPartaimbot())
-                if _bzU and (_bzU:FindFirstChild("HumanoidRootPart")) then
-                    local _bzV = workspace.CurrentCamera
-                    _Dx.Hit = _bzU.HumanoidRootPart.CFrame
-                    _Dx.Target = _bzU
-                    getgenv().AimPos = CFrame.new(
-                        _bzU.HumanoidRootPart.Position,
-                        _bzU.HumanoidRootPart.Position + _bzU.HumanoidRootPart.Velocity / 0.5
-                    )
+            if Settings["Auto Aimbot"] or KairoAimOwn then
+                if not Settings["Auto Aimbot"] then
+                    if getgenv().AimPos == KairoAimOwn then
+                        getgenv().AimPos = nil
+                    end
+                    KairoAimOwn = nil
+                    return
                 end
+                pcall(KairoPvpAim)
             end
             local _bzW = _bP.Character:FindFirstChild("HumanoidRootPart")
             if _bzW and (_bzW:FindFirstChild("FloatForce")) and not TweenManager.currentTween then
