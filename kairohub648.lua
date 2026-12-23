@@ -25448,6 +25448,13 @@ do -- khối riêng: biến của phần này không chiếm chỗ biến của 
 local _kairoSecrets = function()
     -- trạng thái săn boss / chef / lookout gộp vào 1 bảng (Delta: giới hạn 200 biến cục bộ)
     local HS = {}
+    -- cờ "đang làm việc có đồng hồ": để luồng bí mật không bị săn boss chen ngang.
+    -- log 23/12 12:00: chính phần săn boss gõ chuông lại bật cờ này -> tự khóa mình 10 giây, luồng kia bỏ đi nhận cấp -> săn boss thì không bật
+    HS.crit = function(secs)
+        if HS.huntThread ~= coroutine.running() then
+            getgenv().KairoSecretCritical = os.clock() + secs
+        end
+    end
     -- luồng tự làm bí mật nhường quyền di chuyển cho phần săn boss Awakened (tránh 2 bên kéo nhân vật 2 hướng)
     local ENGINE_THREAD = nil
     local _rawToTarget = toTarget
@@ -29440,7 +29447,7 @@ local _kairoSecrets = function()
             return false
         end
         if os.clock() - cs.t < 300 then
-            getgenv().KairoSecretCritical = os.clock() + 5
+            HS.crit(5)
         end
         if not c.loggedChest then
             c.loggedChest = true
@@ -29897,7 +29904,7 @@ local _kairoSecrets = function()
         for _, m in ipairs(en and en:GetChildren() or {}) do
             local mn = m.Name:lower()
             if not glowNow and (mn:find("thunder") or mn:find("lightning")) and IsMobAlive(m) and m:FindFirstChild("HumanoidRootPart") then
-                getgenv().KairoSecretCritical = os.clock() + 5
+                HS.crit(5)
                 pcall(function()
                     if not LP.Character:FindFirstChild("HasBuso") then
                         game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Buso")
@@ -29905,10 +29912,10 @@ local _kairoSecrets = function()
                 end)
                 if c.loggedGod ~= m then
                     c.loggedGod = m
-                    rlog("  Echoes: chuông đã xong, " .. m.Name .. " hết miễn sát thương -> bật Haki vũ trang và đánh (chỉ cần gây sát thương là được tính)")
+                    rlog("  Echoes: chuông không sáng -> bật Haki vũ trang và đánh " .. m.Name .. " (chuông sáng lên thì quay lại chuông ngay)")
                 end
                 c.note = (vi() and "đánh " or "fighting ") .. m.Name
-                killMob(m, 30)
+                killMob(m, 2) -- đánh từng đợt 2 giây: log 12:00:00 chuông sáng cùng lúc boss thức mà vẫn đánh boss miễn sát thương suốt 30 giây
                 return true
             end
         end
@@ -29921,39 +29928,54 @@ local _kairoSecrets = function()
             return false
         end
         local bp = bell.Position
-        -- video 07:47: đứng tọa độ chuông +7 bị lọt VÀO TRONG chuông -> đứng ngoài khối chuông (theo kích thước model), cách mép 6 stud
+        -- Chuông rất to (63x47x30, có thể nghiêng) -> tính theo đúng khối chuông: đứng ngoài mép 4 stud, ngang phần miệng chuông
+        -- (đòn cận chiến của người chơi khác trúng ở độ cao 5608, tâm chuông 5628). Đánh không kêu thì đổi phía khác.
         if not c.stand then
-            local okB, _bcf, bsz = pcall(function()
-                return bellM:GetBoundingBox()
-            end)
-            -- log 23:00: đứng ngoài khối CẢ MODEL (63x47, gồm cả bệ) = cách chuông ~38 stud -> đấm/chém không tới chuông, chỉ súng tới.
-            -- -> tính theo khối CHÍNH CÁI CHUÔNG, đứng cách mép 3 stud cho đòn cận chiến chạm được
-            if bell:IsA("BasePart") then
-                okB, bsz = true, bell.Size
+            local cf, half = bell.CFrame, bell.Size / 2
+            local hy = math.abs(cf.RightVector.Y) * half.X + math.abs(cf.UpVector.Y) * half.Y + math.abs(cf.LookVector.Y) * half.Z
+            local y = bp.Y - hy + 11
+            if not c.dir then
+                local r = hrp()
+                local d = r and Vector3.new(r.Position.X - bp.X, 0, r.Position.Z - bp.Z) or Vector3.new(0, 0, 1)
+                c.dir = d.Magnitude > 1 and d.Unit or Vector3.new(0, 0, 1)
             end
-            local half = okB and math.max(bsz.X, bsz.Z) / 2 or 10
-            half = math.min(half, 12)
-            local r = hrp()
-            local dir = r and Vector3.new(r.Position.X - bp.X, 0, r.Position.Z - bp.Z) or Vector3.new(0, 0, 1)
-            dir = dir.Magnitude > 1 and dir.Unit or Vector3.new(0, 0, 1)
-            c.stand = Vector3.new(bp.X, bp.Y, bp.Z) + dir * (half + 3)
-            rlog(("  Echoes: chuông ở (%d,%d,%d), cỡ model %s -> đứng ngoài ở (%d,%d,%d)"):format(bp.X, bp.Y, bp.Z,
-                okB and ("%dx%dx%d"):format(bsz.X, bsz.Y, bsz.Z) or "?", c.stand.X, c.stand.Y, c.stand.Z))
+            local function near(q) -- điểm gần nhất trên khối chuông
+                local l = cf:PointToObjectSpace(q)
+                return cf:PointToWorldSpace(Vector3.new(math.clamp(l.X, -half.X, half.X), math.clamp(l.Y, -half.Y, half.Y), math.clamp(l.Z, -half.Z, half.Z)))
+            end
+            for d = 4, 60 do
+                c.stand = Vector3.new(bp.X, y, bp.Z) + c.dir * d
+                c.aim = near(c.stand)
+                if (c.aim - c.stand).Magnitude >= 4 then
+                    break
+                end
+            end
+            rlog(("  Echoes: chuông ở (%d,%d,%d) cỡ %dx%dx%d -> đứng (%d,%d,%d), cách mặt chuông %.1f"):format(bp.X, bp.Y, bp.Z,
+                bell.Size.X, bell.Size.Y, bell.Size.Z, c.stand.X, c.stand.Y, c.stand.Z, (c.aim - c.stand).Magnitude))
         end
-        local stand = c.stand
-        local look = CFrame.lookAt(stand, Vector3.new(bp.X, stand.Y, bp.Z))
-        -- 2) có lượt nhịp mới (Listen): đánh đúng loại vũ khí, đúng thời điểm
+        local stand, aim = c.stand, c.aim
+        local flat = Vector3.new(aim.X, stand.Y, aim.Z)
+        local look = CFrame.lookAt(stand, (flat - stand).Magnitude > 0.5 and flat or Vector3.new(bp.X, stand.Y, bp.Z))
+        local function now()
+            return workspace:GetServerTimeNow()
+        end
+        local function hold(untilT, stop) -- đứng yên tại chỗ tới giờ untilT (giờ server)
+            while now() < untilT and Settings[T_FULL] and not (stop and stop()) do
+                toTarget(look)
+                task.wait()
+            end
+        end
+        local function evT(k)
+            local e = (MEV[name] or {})[k]
+            return e and e.t or -1
+        end
+        -- 2) có lượt nhịp mới (Listen): đánh đúng loại vũ khí, đúng thời điểm.
+        -- log 23:00:44: lượt đến kèm Witness VẪN là lượt của mình (game trả "Gun 1/6 Good" đúng chỗ mình đứng) -> không bỏ lượt nào.
+        -- log 23:00:46-49: nốt 2 trượt mà vẫn đánh tiếp chuỗi cũ -> phá luôn lượt mới game vừa gửi. Giờ trượt là dừng, chờ lượt mới.
         local li = ev.Listen
-        -- log 23:00:41: Listen đến CÙNG LÚC với Witness = lượt của người chơi khác (mình chỉ đứng xem) -> không đánh theo lượt đó
-        local wi = ev.Witness
-        if li and li.t ~= c.playedListen and wi and math.abs(wi.t - li.t) < 1 then
-            c.playedListen = li.t
-            rlog("  Echoes: lượt nhịp này của người chơi khác (game gửi kèm Witness) -> mình đánh chuông để có lượt riêng")
-            li = nil
-        end
         if li and li.t ~= c.playedListen and type(li.args[1]) == "table" and type(li.args[2]) == "number" and type(li.args[3]) == "number" then
             c.playedListen = li.t
-            getgenv().KairoSecretCritical = os.clock() + 30
+            HS.crit(30)
             local notes, start, beat = li.args[1], li.args[2], li.args[3]
             local good = type(li.args[5]) == "number" and li.args[5] or 0.38
             local WMAP = { Melee = "Melee", Sword = "Sword", Fruit = "Blox Fruit", ["Blox Fruit"] = "Blox Fruit", Gun = "Gun" }
@@ -29962,64 +29984,81 @@ local _kairoSecrets = function()
                 local nm = type(n) == "table" and (n.Weapon or n.Type or n.Kind or n[1]) or n
                 seq[#seq + 1] = tostring(nm)
             end
+            c.note = vi() and "đánh chuông theo nhịp" or "playing the bell tune"
             rlog(("  Echoes: lượt nhịp: %s | nhịp %.2fs, bắt đầu sau %.2fs, lệch cho phép ±%.2fs"):format(
-                table.concat(seq, ", "), beat, start - workspace:GetServerTimeNow(), good))
+                table.concat(seq, ", "), beat, start - now(), good))
+            local function broken() -- có lượt mới, hoặc game báo trượt
+                local nt = ev.Note
+                return evT("Listen") ~= li.t or (nt and nt.t > li.t and nt.args[2] == false)
+            end
             for i, w in ipairs(seq) do
                 local wt = WMAP[w] or "Melee"
                 local tHit = start + (i - 1) * beat
-                while workspace:GetServerTimeNow() < tHit - 0.5 and Settings[T_FULL] do
-                    toTarget(look)
-                    task.wait(0.03)
+                if now() > tHit + good or broken() then
+                    break
                 end
-                pcall(equiptool, NameWeapon(wt)) -- cầm sẵn đúng loại vũ khí trước nốt
-                while workspace:GetServerTimeNow() < tHit - 0.1 and Settings[T_FULL] do
-                    toTarget(look)
-                    task.wait()
+                pcall(equiptool, NameWeapon(wt)) -- cầm sẵn đúng loại vũ khí từ sớm
+                hold(tHit - 0.1, broken)
+                if broken() then
+                    break
                 end
-                local tSend = workspace:GetServerTimeNow()
-                m1(wt, bp)
-                task.delay(0.9, function()
+                local t0, tSend = os.clock(), now()
+                local function landed()
                     local nt = ev.Note
-                    rlog(("  Echoes: nốt %d/%d %s: đánh lệch %+.2fs | kết quả game: %s"):format(i, #seq, wt, tSend - tHit,
-                        nt and (os.clock() - nt.t < 1.5) and (function()
-                            local t = {}
-                            for k = 1, 8 do
-                                t[k] = tostring(nt.args[k])
-                            end
-                            return table.concat(t, ", ")
-                        end)() or "chưa thấy"))
-                end)
+                    return nt and nt.t >= t0
+                end
+                m1(wt, aim)
+                hold(tSend + 0.45, landed)
+                if not landed() and not broken() and now() < tHit + good - 0.1 then
+                    m1(wt, aim) -- đòn đầu chưa chạm chuông mà còn trong giờ: đánh thêm 1 phát
+                end
+                hold(tHit + good + 0.3, landed)
+                local nt = landed() and ev.Note
+                rlog(("  Echoes: nốt %d/%d %s: đánh lệch %+.2fs -> %s"):format(i, #seq, wt, tSend - tHit,
+                    nt and (nt.args[2] and "TRÚNG " .. tostring(nt.args[6] or "") or "TRƯỢT") or "game chưa trả lời"))
+                if nt and nt.args[2] and i == #seq then
+                    rlog("  Echoes: ĐÁNH ĐỦ BÀI CHUÔNG")
+                end
             end
-            task.wait(1.5)
+            c.restAt = os.clock()
             return true
         end
-        -- 3) chuông đang sáng (Glow true) hoặc vừa có người gõ: tới chuông, đánh một phát để bắt đầu
-        local glow = ev.Glow and ev.Glow.args[1] == true
-        if glow or (li and os.clock() - li.t < 30) then
-            getgenv().KairoSecretCritical = os.clock() + 10
-            c.note = vi() and "đánh chuông vàng để bắt đầu" or "ringing the golden bell"
-            -- log 13:00: chỉ thấy Chime của người khác, KHÔNG có Listen cho mình -> lượt nhịp chỉ gửi cho người tự đánh chuông.
-            -- -> đứng sát chuông, cứ 6 giây đánh 1 phát (khi chưa có lượt nhịp nào trong 12 giây gần nhất)
-            local recentListen = li and os.clock() - li.t < 12
-            if not recentListen and os.clock() - (c.ringAt or 0) > 6 then
-                c.ringAt = os.clock()
-                c.ringN = (c.ringN or 0) + 1
-                if c.ringN % 5 == 0 then
-                    rlog(("  Echoes: đã đánh chuông %d lần mà chưa nhận lượt nhịp nào"):format(c.ringN))
-                end
-                if not c.loggedRing then
-                    c.loggedRing = true
-                    rlog(("  Echoes: chuông vàng đang sáng ở (%d,%d,%d) -> đánh chuông để nghe nhịp"):format(bp.X, bp.Y, bp.Z))
-                end
-                for _ = 1, 8 do
-                    toTarget(look)
-                    task.wait(0.05)
-                end
-                m1("Melee", bp)
-            else
+        -- 3) chuông đang sáng: gõ liên tục tới khi chuông "tỉnh" (Wake) -> game gửi lượt nhịp (Listen) sau khoảng 2 giây
+        if ev.Glow and ev.Glow.args[1] == true then
+            HS.crit(10)
+            c.note = vi() and "gõ chuông vàng để bắt đầu" or "ringing the golden bell"
+            local r = hrp()
+            if not r or (r.Position - stand).Magnitude > 5 then
                 toTarget(look)
+                task.wait()
+                return true
             end
-            task.wait(0.3)
+            -- vừa đánh hỏng / chuông vừa tỉnh: chờ lượt nhịp, gõ thêm lúc này bị tính là đánh sớm
+            if os.clock() - math.max(evT("Wake"), evT("Muted"), c.restAt or -1) < 4 then
+                hold(now() + 0.2)
+                return true
+            end
+            c.ringN = (c.ringN or 0) + 1
+            local t0 = os.clock()
+            m1("Melee", aim)
+            local rang = false
+            hold(now() + 0.8, function()
+                local ch = (MEV[name] or {}).Chime
+                if ch and ch.t >= t0 and typeof(ch.args[2]) == "Vector3" and (ch.args[2] - stand).Magnitude < 16 then
+                    rang = true
+                end
+                return evT("Wake") >= t0 or evT("Listen") >= t0
+            end)
+            c.miss = rang and 0 or (c.miss or 0) + 1
+            if c.ringN == 1 or c.ringN % 8 == 0 then
+                rlog(("  Echoes: gõ chuông lần %d từ (%d,%d,%d): %s"):format(c.ringN, r.Position.X, r.Position.Y, r.Position.Z, rang and "chuông KÊU" or "chuông không kêu"))
+            end
+            if c.miss >= 4 and evT("Wake") < t0 and evT("Listen") < t0 then
+                c.miss = 0
+                c.dir = CFrame.Angles(0, math.rad(75), 0) * c.dir
+                c.stand = nil
+                rlog("  Echoes: gõ 4 lần chuông không kêu -> đổi sang phía khác của chuông")
+            end
             return true
         end
         -- 4) chuông chưa sáng: theo video phải nói chuyện NPC Skylands trên rồi chuông mới sáng -> hỏi lại mỗi 60s, chờ cạnh chuông tối đa 8 phút
@@ -30220,7 +30259,7 @@ local _kairoSecrets = function()
         c.started = ev.Started and not (ev.Failed and ev.Failed.t > ev.Started.t) and not (ev.Succeeded and ev.Succeeded.t > ev.Started.t)
             and os.clock() - ev.Started.t < 100
         if c.started then
-            getgenv().KairoSecretCritical = os.clock() + 5
+            HS.crit(5)
             -- log 00:47: chỉ trúng 11 bia/90 giây, cứ 1 bia trúng thì 1 bia trượt (vòng lặp chính bị khựng ~7 giây mỗi lần)
             -- -> bắn trong LUỒNG RIÊNG liên tục 0.1 giây/lần suốt 90 giây, luôn nhắm bia ShowTarget mới nhất
             if not c.shooter or coroutine.status(c.shooter) == "dead" then
@@ -30233,7 +30272,7 @@ local _kairoSecrets = function()
                         if not on then
                             break
                         end
-                        getgenv().KairoSecretCritical = os.clock() + 5
+                        HS.crit(5)
                         local st2 = e2.ShowTarget and e2.ShowTarget.args[1]
                         local tb2
                         pcall(function()
@@ -30899,7 +30938,7 @@ local _kairoSecrets = function()
                 while os.clock() - t0 < 40 do
                     getgenv().KairoHoldDialogue = os.clock() + 3
                     -- log 05:58:01: đang phim thì săn boss chen vào làm hỏng phim -> giữ quyền suốt đoạn phim
-                    getgenv().KairoSecretCritical = os.clock() + 4
+                    HS.crit(4)
                     task.wait(1)
                     local _, st = invokeLog(c, name, "GetState")
                     if tonumber(st) and tonumber(st) >= 4 then
@@ -30976,7 +31015,7 @@ local _kairoSecrets = function()
         if inSewer then
             -- log 01:13: vừa vào cống thì lệnh bay lúc "thả xuống" vẫn đang chạy -> kéo người bay ngược về cần cẩu (ra khỏi cống).
             -- -> hủy lệnh bay, đứng yên tại chỗ; không cho săn boss kéo đi khi đang ở trong cống
-            getgenv().KairoSecretCritical = os.clock() + 5
+            HS.crit(5)
             c.sewerIn = c.sewerIn or meP
             if not c.anchored then
                 c.anchored = true
@@ -31099,7 +31138,7 @@ local _kairoSecrets = function()
                         end
                         local t0 = os.clock()
                         while os.clock() - t0 < 12 and x.Parent and Settings[T_FULL] and not skipNow do
-                            getgenv().KairoSecretCritical = os.clock() + 5
+                            HS.crit(5)
                             toTarget(CFrame.lookAt(stand, Vector3.new(cf.Position.X, stand.Y, cf.Position.Z)))
                             local r = hrp()
                             if r and ((r.Position - stand).Magnitude < 8 or os.clock() - t0 > 5) then
@@ -33129,6 +33168,12 @@ local _kairoSecrets = function()
         end
         return false
     end
+    -- boss cần đánh sắp thức (dưới 60 giây) hoặc vừa thức chưa quá 2 phút: ở lại, chưa đi nhận cấp
+    HS.bossSoon = function()
+        local lw = HS.waitedSince and HS.waitedSince.lastWant
+        local w = Settings[T_AUTO] and lw and lw.due - os.clock()
+        return w and w < 60 and w > -120 or false
+    end
     local function claimLevels()
         if os.clock() - lastClaim < 60 then
             return false
@@ -33158,6 +33203,12 @@ local _kairoSecrets = function()
         local t0 = os.clock()
         local switched = HS.REWARD_TARGET ~= nil
         while os.clock() - t0 < 150 and Settings[T_FULL] do
+            if getgenv().KairoSecretsHunting or os.clock() < (getgenv().KairoHuntUntil or 0) or HS.bossSoon() then
+                rlog("  (hoãn nhận cấp: ưu tiên săn boss, xong sẽ đi nhận lại)")
+                lastClaim = 0
+                CUR = nil
+                return false
+            end
             -- game gửi vị trí ngôi sao vài giây một lần khi nhân vật di chuyển -> đổi hướng ngay khi nhận được
             if not switched and HS.REWARD_TARGET then
                 switched = true
@@ -33626,7 +33677,7 @@ local _kairoSecrets = function()
             while (getgenv().KairoSecretsHunting or os.clock() < (getgenv().KairoHuntUntil or 0)) do
                 task.wait(1)
             end
-            if Settings[T_FULL] and isSea1() and not getgenv().KairoSecretGoto and needClaim() and os.clock() - lastClaim > math.min(600, 60 * (1 + claimFails)) then
+            if Settings[T_FULL] and isSea1() and not getgenv().KairoSecretGoto and needClaim() and not HS.bossSoon() and os.clock() - lastClaim > math.min(600, 60 * (1 + claimFails)) then
                 getgenv().KairoSecretsWorking = true
                 pcall(claimLevels)
             elseif Settings[T_FULL] and isSea1() and not getgenv().KairoSecretGoto
@@ -34522,7 +34573,9 @@ local _kairoSecrets = function()
         getgenv().KairoHuntUntil = math.max(prevLease, os.clock() + 120)
         getgenv().KairoHuntWhy = "kiểm tra boss Awakened"
         local t0 = os.clock()
+        HS.huntThread = coroutine.running()
         local ok, r = pcall(KairoSecretsStepInner)
+        HS.huntThread = nil
         -- log 06:00: đang làm nhịp chuông (trả true nhưng quên bật cờ săn boss) thì luồng bí mật lại bay đi làm Clown's Jewels
         -- -> mọi lượt săn boss trả true (không phải do luồng bí mật) đều giữ luồng bí mật đứng yên
         local byEngine = (getgenv().KairoEngineOwnsAt or 0) >= t0
