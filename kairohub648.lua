@@ -29725,10 +29725,10 @@ local _kairoSecrets = function()
     end
 
     -- Evil Slimes (Magma Village), thứ tự theo log 07:55 (lượt làm xong) và mã game:
-    --   1) thiên thạch slime rơi QUANH CHỖ MÌNH ĐỨNG (3 đợt: 1, 2, 3 con) -> đứng ở làng, xa hồ lava, hạ hết
-    --   2) game gửi GeyserExposed -> lúc này mạch phun mới nhận đòn, cần 5 cú
+    --   1) ĐÁNH mạch phun thì slime mới văng ra (người dùng xác nhận 23/12), 3 đợt: 1, 2, 3 con -> hạ hết từng đợt rồi đánh mạch tiếp
+    --   2) game gửi GeyserExposed -> đánh trúng mạch thêm 5 cú
     --   3) BattleStarted -> hạ slime lớn (chết thì nổ và tách ra slime nhỏ)
-    -- người dùng 23/12: trước đây lao vào đánh mạch phun ngay từ đầu, đứng ngang mặt lava nên bị chết
+    -- trước đây đứng ngang mặt lava để đánh nên bị chết -> chọn phía không có lava, đứng cao hơn mạch, máu thấp thì bay lên
     function STEP.slimeStep(c)
         local name = "Evil Slimes"
         local ev = MEV[name] or {}
@@ -29746,11 +29746,10 @@ local _kairoSecrets = function()
             c.note = vi() and "tìm mạch phun slime" or "looking for slime geyser"
             return false
         end
-        local SAFE = Vector3.new(-5465, 38, 8485) -- trên nền làng (cao 14), cách mạch phun 180
         local function on()
             return Settings[T_FULL] and not skipNow
         end
-        -- máu dưới 45%: bay lên cao trên làng, hồi tới 80% mới xuống
+        -- máu dưới 45%: bay thẳng lên cao, hồi tới 80% mới xuống
         local function heal()
             local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
             if not hum or hum.Health <= 0 or hum.Health > hum.MaxHealth * 0.45 then
@@ -29760,7 +29759,7 @@ local _kairoSecrets = function()
             local t0 = os.clock()
             while on() and hum.Parent and hum.Health > 0 and hum.Health < hum.MaxHealth * 0.8 and os.clock() - t0 < 40 do
                 c.note = vi() and "bay cao chờ hồi máu" or "healing up high"
-                toTarget(CFrame.new(SAFE + Vector3.new(0, 160, 0)))
+                toTarget(CFrame.new(gp + Vector3.new(0, 140, 0)))
                 task.wait(0.1)
             end
             return true
@@ -29784,7 +29783,6 @@ local _kairoSecrets = function()
         end
         if mob then
             c.note = vi() and "hạ slime" or "fighting slimes"
-            c.quietAt = os.clock()
             rlog("  đánh quái của bí mật: " .. mob.Name)
             local t0 = os.clock()
             repeat
@@ -29802,42 +29800,31 @@ local _kairoSecrets = function()
             until not IsMobAlive(mob) or not on() or os.clock() - t0 > 40
             return true
         end
-        -- mạch phun đã lộ ra (và trận cuối chưa bắt đầu)?
-        local opened = at("GeyserExposed") > at("Setup") and at("BattleStarted") < at("GeyserExposed")
-        c.quietAt = c.quietAt or os.clock()
-        if at("SlimeMeteor") > c.quietAt then
-            c.quietAt = at("SlimeMeteor")
-        end
-        -- Kairo bật sau khi mạch đã lộ thì không nhận được tin: 45 giây yên ắng thì thử đánh 1 lượt
-        local try = not opened and os.clock() - c.quietAt > 45
-        if not (opened or try) then
-            c.note = vi() and "đứng ở làng chờ slime rơi xuống" or "waiting for slimes at the village"
-            if not c.loggedG then
-                c.loggedG = true
-                rlog("  Evil Slimes: đứng ở làng chờ slime (mạch phun chỉ đánh được sau khi hạ hết 3 đợt)")
+        -- mạch phun đánh được khi game gắn nhãn M1HitRegistry (đọc thẳng từ game nên bật lại Kairo giữa chừng vẫn biết)
+        local tgt
+        for _, d in ipairs(CS:GetTagged("M1HitRegistry")) do
+            if geyser and (d == geyser or d:IsDescendantOf(geyser)) then
+                tgt = d
+                break
             end
-            for _ = 1, 5 do
-                toTarget(CFrame.new(SAFE))
+        end
+        local fought = at("BattleStarted") > at("Setup") and at("BattleStarted") > at("GeyserExposed")
+        local opened = not fought and (tgt ~= nil or at("GeyserExposed") > at("Setup"))
+        -- slime đang văng (rơi xuống mất ~5 giây) hoặc trận cuối vừa bắt đầu: bay lên trên mạch chờ, khỏi đứng sát lava và bị đá rơi trúng
+        local since = os.clock() - math.max(at("SlimeMeteor"), at("BattleStarted"))
+        if since < 6 or (fought and since < 15) then
+            c.note = vi() and "slime đang rơi xuống, bay cao chờ" or "slimes landing, waiting above"
+            for _ = 1, 3 do
+                toTarget(CFrame.new(gp + Vector3.new(0, 30, 12)))
                 task.wait(0.1)
             end
             return true
         end
-        c.quietAt = os.clock()
-        -- đánh mạch phun: bay cao tới nơi, chọn phía không có lava, đứng cao hơn; không trúng thì hạ thấp dần
-        local tgt = geyser
-        if geyser and not geyser:IsA("BasePart") then
-            for _, d in ipairs(geyser:GetDescendants()) do
-                if d:IsA("BasePart") and (CS:HasTag(d, "M1HitRegistry") or tgt == geyser) then
-                    tgt = d
-                    if CS:HasTag(d, "M1HitRegistry") then
-                        break
-                    end
-                end
-            end
-        end
+        -- đánh mạch phun: chọn phía không có lava, đứng cao hơn; không trúng thì hạ thấp dần
         local p = tgt and posOf(tgt) or gp
-        local sz = tgt and sizeOf(tgt) or Vector3.new(6, 6, 6)
-        local reach = math.clamp(math.max(sz.X, sz.Z) / 2 + 3, 4, 14)
+        local obj = tgt or geyser
+        local sz = obj and sizeOf(obj) or Vector3.new(6, 6, 6)
+        local reach = math.clamp(math.max(sz.X, sz.Z) / 2 + 3, 4, 30)
         local rp = RaycastParams.new()
         rp.FilterType = Enum.RaycastFilterType.Exclude
         rp.FilterDescendantsInstances = { LP.Character, geyser }
@@ -29852,25 +29839,29 @@ local _kairoSecrets = function()
                 bestS, dir, top = sc, v, hit and hit.Position.Y or p.Y
             end
         end
-        local n0 = ev.GeyserHit and ev.GeyserHit.t or -1
+        local n0, m0 = at("GeyserHit"), at("SlimeMeteor")
         c.low = c.low or 6
         local stand = Vector3.new(p.X, math.max(p.Y, top + 3) + c.low, p.Z) + dir * reach
-        rlog(("  Evil Slimes: %s -> đánh từ (%d,%d,%d), cao hơn mạch %d, phía %s lava"):format(opened and "mạch phun đã lộ ra" or "lâu không có slime, đánh thử mạch",
-            stand.X, stand.Y, stand.Z, stand.Y - p.Y, bestS >= 100 and "CÓ" or "không có"))
+        local me = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+        rlog(("  Evil Slimes: đánh mạch phun (%s) từ (%d,%d,%d), cao hơn mạch %d, cách %d, phía %s lava, máu %d%%"):format(
+            opened and "đã lộ ra" or "gọi slime", stand.X, stand.Y, stand.Z, stand.Y - p.Y, reach, bestS >= 100 and "CÓ" or "không có",
+            me and me.Health / me.MaxHealth * 100 or 0))
         c.note = vi() and "đánh mạch phun slime" or "hitting slime geyser"
         flyTo(stand + Vector3.new(0, 25, 0), 10)
         standAndHit(p, reach, 3, nil, function()
             local e2 = MEV[name] or {}
             local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
             return on() and hum and hum.Health > hum.MaxHealth * 0.45
-                and not (e2.BattleStarted and e2.BattleStarted.t > at("GeyserExposed") and opened)
+                and at("SlimeMeteor") == m0 and not (opened and e2.BattleStarted and e2.BattleStarted.t > at("GeyserExposed"))
         end, stand.Y, dir)
         local gh = (MEV[name] or {}).GeyserHit
         if gh and gh.t > n0 then
             rlog(("  Evil Slimes: đánh trúng mạch phun %s/%s"):format(tostring(gh.args[1]), tostring(gh.args[2])))
+        elseif at("SlimeMeteor") > m0 then
+            rlog("  Evil Slimes: slime đã văng ra -> bay lên chờ rồi hạ")
         else
             c.low = c.low > 0 and c.low - 3 or 6
-            rlog("  Evil Slimes: chưa trúng mạch phun -> lần sau đứng cao hơn mạch " .. c.low)
+            rlog("  Evil Slimes: chưa ăn thua -> lần sau đứng cao hơn mạch " .. c.low)
         end
         return true
     end
